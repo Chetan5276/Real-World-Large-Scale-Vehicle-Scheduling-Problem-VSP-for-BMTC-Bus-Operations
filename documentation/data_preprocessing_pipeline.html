@@ -1,0 +1,581 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.0 Transitional//EN">
+<html><head><title>Python: module data_preprocessing_pipeline</title>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+</head><body bgcolor="#f0f0f8">
+
+<table width="100%" cellspacing=0 cellpadding=2 border=0 summary="heading">
+<tr bgcolor="#7799ee">
+<td valign=bottom>&nbsp;<br>
+<font color="#ffffff" face="helvetica, arial">&nbsp;<br><big><big><strong>data_preprocessing_pipeline</strong></big></big></font></td
+><td align=right valign=bottom
+><font color="#ffffff" face="helvetica, arial"><a href=".">index</a><br><a href="file:/home/chetan/anaconda3/envs/TransportStack/Scripts/data_preprocessing_pipeline.py">/home/chetan/anaconda3/envs/TransportStack/Scripts/data_preprocessing_pipeline.py</a></font></td></tr></table>
+    <p><tt>Data&nbsp;Preprocessing&nbsp;Pipeline&nbsp;for&nbsp;Schedule&nbsp;and&nbsp;Trip&nbsp;Data.<br>
+&nbsp;<br>
+This&nbsp;module&nbsp;provides&nbsp;a&nbsp;comprehensive&nbsp;pipeline&nbsp;for:<br>
+-&nbsp;Loading&nbsp;and&nbsp;cleaning&nbsp;schedule&nbsp;data&nbsp;(Active&nbsp;Form&nbsp;IV,&nbsp;Schedule&nbsp;Trip&nbsp;Master)<br>
+-&nbsp;Loading&nbsp;and&nbsp;cleaning&nbsp;trip&nbsp;data&nbsp;(Actual&nbsp;trips,&nbsp;Graph&nbsp;durations)<br>
+-&nbsp;Filtering&nbsp;by&nbsp;depot,&nbsp;schedule&nbsp;type,&nbsp;route<br>
+-&nbsp;Adding&nbsp;location&nbsp;information&nbsp;(lat/lon)<br>
+-&nbsp;Handling&nbsp;missing&nbsp;data<br>
+-&nbsp;Time&nbsp;data&nbsp;preparation<br>
+-&nbsp;Data&nbsp;validation&nbsp;and&nbsp;quality&nbsp;checks<br>
+&nbsp;<br>
+Example:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;from&nbsp;data_preprocessing_pipeline&nbsp;import&nbsp;<a href="#ScheduleDataPreprocessor">ScheduleDataPreprocessor</a><br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;preprocessor&nbsp;=&nbsp;<a href="#ScheduleDataPreprocessor">ScheduleDataPreprocessor</a>(<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;active_form4_path="path/to/Active&nbsp;Form&nbsp;IV.xlsx",<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;schedule_trip_master_path="path/to/Schedule&nbsp;Trip&nbsp;Master.csv"<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;processed_data&nbsp;=&nbsp;preprocessor.process_complete(<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;depot_list=["Depot-08",&nbsp;"Depot-17"],<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;schedule_types=["Day&nbsp;Out"],<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;route_prefix="K-2"<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;)</tt></p>
+<p>
+<table width="100%" cellspacing=0 cellpadding=2 border=0 summary="section">
+<tr bgcolor="#aa55cc">
+<td colspan=3 valign=bottom>&nbsp;<br>
+<font color="#ffffff" face="helvetica, arial"><big><strong>Modules</strong></big></font></td></tr>
+    
+<tr><td bgcolor="#aa55cc"><tt>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</tt></td><td>&nbsp;</td>
+<td width="100%"><table width="100%" summary="list"><tr><td width="25%" valign=top><a href="logging.html">logging</a><br>
+</td><td width="25%" valign=top><a href="numpy.html">numpy</a><br>
+</td><td width="25%" valign=top><a href="pandas.html">pandas</a><br>
+</td><td width="25%" valign=top></td></tr></table></td></tr></table><p>
+<table width="100%" cellspacing=0 cellpadding=2 border=0 summary="section">
+<tr bgcolor="#ee77aa">
+<td colspan=3 valign=bottom>&nbsp;<br>
+<font color="#ffffff" face="helvetica, arial"><big><strong>Classes</strong></big></font></td></tr>
+    
+<tr><td bgcolor="#ee77aa"><tt>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</tt></td><td>&nbsp;</td>
+<td width="100%"><dl>
+<dt><font face="helvetica, arial"><a href="builtins.html#object">builtins.object</a>
+</font></dt><dd>
+<dl>
+<dt><font face="helvetica, arial"><a href="data_preprocessing_pipeline.html#ScheduleDataPreprocessor">ScheduleDataPreprocessor</a>
+</font></dt></dl>
+</dd>
+</dl>
+ <p>
+<table width="100%" cellspacing=0 cellpadding=2 border=0 summary="section">
+<tr bgcolor="#ffc8d8">
+<td colspan=3 valign=bottom>&nbsp;<br>
+<font color="#000000" face="helvetica, arial"><a name="ScheduleDataPreprocessor">class <strong>ScheduleDataPreprocessor</strong></a>(<a href="builtins.html#object">builtins.object</a>)</font></td></tr>
+    
+<tr bgcolor="#ffc8d8"><td rowspan=2><tt>&nbsp;&nbsp;&nbsp;</tt></td>
+<td colspan=2><tt><a href="#ScheduleDataPreprocessor">ScheduleDataPreprocessor</a>(active_form4_path:&nbsp;str,&nbsp;schedule_trip_master_path:&nbsp;str,&nbsp;stop_location_data_path:&nbsp;Optional[str]&nbsp;=&nbsp;None,&nbsp;route_master_path:&nbsp;Optional[str]&nbsp;=&nbsp;None)<br>
+&nbsp;<br>
+Preprocessor&nbsp;for&nbsp;schedule&nbsp;data&nbsp;from&nbsp;Active&nbsp;Form&nbsp;IV&nbsp;and&nbsp;Schedule&nbsp;Trip&nbsp;Master.<br>
+&nbsp;<br>
+This&nbsp;class&nbsp;handles&nbsp;the&nbsp;complete&nbsp;data&nbsp;preprocessing&nbsp;workflow&nbsp;including:<br>
+-&nbsp;Loading&nbsp;data&nbsp;from&nbsp;multiple&nbsp;sources&nbsp;(Excel,&nbsp;CSV)<br>
+-&nbsp;Cleaning&nbsp;and&nbsp;filtering&nbsp;data<br>
+-&nbsp;Adding&nbsp;location&nbsp;information<br>
+-&nbsp;Preparing&nbsp;time&nbsp;data<br>
+-&nbsp;Quality&nbsp;validation<br>
+&nbsp;<br>
+Attributes:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;active_form4&nbsp;(pd.DataFrame):&nbsp;Active&nbsp;Form&nbsp;IV&nbsp;data&nbsp;after&nbsp;loading<br>
+&nbsp;&nbsp;&nbsp;&nbsp;schedule_trip_master&nbsp;(pd.DataFrame):&nbsp;Schedule&nbsp;Trip&nbsp;Master&nbsp;data&nbsp;after&nbsp;loading<br>
+&nbsp;&nbsp;&nbsp;&nbsp;stop_location_data&nbsp;(pd.DataFrame):&nbsp;Stop&nbsp;location&nbsp;data&nbsp;(optional)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;route_master&nbsp;(pd.DataFrame):&nbsp;Route&nbsp;master&nbsp;data&nbsp;(optional)<br>
+&nbsp;<br>
+Example:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;preprocessor&nbsp;=&nbsp;<a href="#ScheduleDataPreprocessor">ScheduleDataPreprocessor</a>(<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;active_form4_path="Data/BMTC/Active&nbsp;Form&nbsp;IV&nbsp;(3).xlsx",<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;schedule_trip_master_path="Data/Schedule&nbsp;Trip&nbsp;Master&nbsp;Data&nbsp;Updated.csv",<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;stop_location_data_path="Data/BMTC/Geofence&nbsp;Master&nbsp;(3).xlsx"<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;#&nbsp;Run&nbsp;complete&nbsp;preprocessing<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;processed_data&nbsp;=&nbsp;preprocessor.<a href="#ScheduleDataPreprocessor-process_complete">process_complete</a>(<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;depot_list=["Depot-08",&nbsp;"Depot-17",&nbsp;"Depot-26"],<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;schedule_types=["Day&nbsp;Out"],<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;route_prefix="K-2",<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;remove_missing_coords=True<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(f"Processed&nbsp;{len(processed_data)}&nbsp;trips")<br>&nbsp;</tt></td></tr>
+<tr><td>&nbsp;</td>
+<td width="100%">Methods defined here:<br>
+<dl><dt><a name="ScheduleDataPreprocessor-__init__"><strong>__init__</strong></a>(self, active_form4_path: str, schedule_trip_master_path: str, stop_location_data_path: Optional[str] = None, route_master_path: Optional[str] = None)</dt><dd><tt>Initialize&nbsp;the&nbsp;Schedule&nbsp;Data&nbsp;Preprocessor.<br>
+&nbsp;<br>
+Args:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;active_form4_path&nbsp;(str):&nbsp;Path&nbsp;to&nbsp;Active&nbsp;Form&nbsp;IV&nbsp;Excel&nbsp;file.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Expected&nbsp;format:&nbsp;Excel&nbsp;file&nbsp;with&nbsp;header&nbsp;starting&nbsp;at&nbsp;row&nbsp;8&nbsp;(skiprows=7).<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Required&nbsp;columns:&nbsp;'Schedule&nbsp;No',&nbsp;'Depot',&nbsp;'Schedule&nbsp;Type',&nbsp;'End&nbsp;Date'.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;schedule_trip_master_path&nbsp;(str):&nbsp;Path&nbsp;to&nbsp;Schedule&nbsp;Trip&nbsp;Master&nbsp;CSV/Excel&nbsp;file.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Supported&nbsp;formats:&nbsp;.csv,&nbsp;.xlsx,&nbsp;.xls.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Required&nbsp;columns:&nbsp;'Schedule&nbsp;Number',&nbsp;'Trip&nbsp;Sequence',&nbsp;'Route&nbsp;Number',<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;'Start&nbsp;Time',&nbsp;'End&nbsp;Time',&nbsp;'Start&nbsp;Bus&nbsp;Stop&nbsp;ID',&nbsp;'End&nbsp;Bus&nbsp;Stop&nbsp;ID'.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;stop_location_data_path&nbsp;(Optional[str]):&nbsp;Path&nbsp;to&nbsp;Stop&nbsp;Location&nbsp;Data&nbsp;Excel&nbsp;file.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Default:&nbsp;None.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Expected&nbsp;format:&nbsp;Excel&nbsp;file&nbsp;with&nbsp;header&nbsp;starting&nbsp;at&nbsp;row&nbsp;8&nbsp;(skiprows=7).<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Required&nbsp;columns:&nbsp;'Stop&nbsp;Code',&nbsp;'Point'&nbsp;(format:&nbsp;"lat_lon").<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Used&nbsp;to&nbsp;add&nbsp;latitude/longitude&nbsp;coordinates&nbsp;to&nbsp;trips.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;route_master_path&nbsp;(Optional[str]):&nbsp;Path&nbsp;to&nbsp;Route&nbsp;Bus&nbsp;Stop&nbsp;Master&nbsp;CSV&nbsp;file.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Default:&nbsp;None.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Required&nbsp;columns:&nbsp;'Stop&nbsp;Code',&nbsp;'Lat_Long&nbsp;Points'.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Used&nbsp;as&nbsp;fallback&nbsp;for&nbsp;missing&nbsp;coordinates.<br>
+&nbsp;<br>
+Returns:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;None<br>
+&nbsp;<br>
+Raises:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;FileNotFoundError:&nbsp;If&nbsp;any&nbsp;of&nbsp;the&nbsp;required&nbsp;files&nbsp;are&nbsp;not&nbsp;found.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;ValueError:&nbsp;If&nbsp;file&nbsp;formats&nbsp;are&nbsp;unsupported.<br>
+&nbsp;<br>
+Example:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;preprocessor&nbsp;=&nbsp;<a href="#ScheduleDataPreprocessor">ScheduleDataPreprocessor</a>(<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;active_form4_path="/path/to/Active&nbsp;Form&nbsp;IV.xlsx",<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;schedule_trip_master_path="/path/to/Schedule&nbsp;Trip&nbsp;Master.csv",<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;stop_location_data_path="/path/to/Geofence&nbsp;Master.xlsx"<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;)</tt></dd></dl>
+
+<dl><dt><a name="ScheduleDataPreprocessor-add_location_info"><strong>add_location_info</strong></a>(self, trip_df: pandas.core.frame.DataFrame) -&gt; pandas.core.frame.DataFrame</dt><dd><tt>Add&nbsp;latitude&nbsp;and&nbsp;longitude&nbsp;information&nbsp;for&nbsp;bus&nbsp;stops.<br>
+&nbsp;<br>
+Adds&nbsp;coordinate&nbsp;information&nbsp;to&nbsp;trips&nbsp;by&nbsp;merging&nbsp;with&nbsp;stop&nbsp;location&nbsp;data.<br>
+Supports&nbsp;multiple&nbsp;coordinate&nbsp;formats:<br>
+-&nbsp;'Point'&nbsp;column&nbsp;format:&nbsp;"lat_lon"&nbsp;(e.g.,&nbsp;"12.9716_77.5946")<br>
+-&nbsp;Existing&nbsp;lat/lon&nbsp;columns:&nbsp;'start_lat',&nbsp;'start_lon',&nbsp;'end_lat',&nbsp;'end_lon'<br>
+&nbsp;<br>
+If&nbsp;coordinates&nbsp;are&nbsp;missing,&nbsp;attempts&nbsp;to&nbsp;fill&nbsp;from&nbsp;Route&nbsp;Master&nbsp;if&nbsp;available.<br>
+&nbsp;<br>
+Args:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;trip_df&nbsp;(pd.DataFrame):&nbsp;Trip&nbsp;DataFrame&nbsp;to&nbsp;add&nbsp;coordinates&nbsp;to.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Required&nbsp;columns:&nbsp;'Start&nbsp;Bus&nbsp;Stop&nbsp;ID',&nbsp;'End&nbsp;Bus&nbsp;Stop&nbsp;ID'.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Optional&nbsp;columns:&nbsp;'start_lat',&nbsp;'start_lon',&nbsp;'end_lat',&nbsp;'end_lon'<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;(if&nbsp;present,&nbsp;function&nbsp;skips&nbsp;addition).<br>
+&nbsp;<br>
+Returns:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;pd.DataFrame:&nbsp;DataFrame&nbsp;with&nbsp;location&nbsp;information&nbsp;added.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;New&nbsp;columns&nbsp;(if&nbsp;not&nbsp;already&nbsp;present):<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;'start_lat':&nbsp;Start&nbsp;stop&nbsp;latitude&nbsp;(float)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;'start_lon':&nbsp;Start&nbsp;stop&nbsp;longitude&nbsp;(float)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;'end_lat':&nbsp;End&nbsp;stop&nbsp;latitude&nbsp;(float)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;'end_lon':&nbsp;End&nbsp;stop&nbsp;longitude&nbsp;(float)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Missing&nbsp;coordinates&nbsp;remain&nbsp;as&nbsp;NaN.<br>
+&nbsp;<br>
+Note:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;If&nbsp;coordinates&nbsp;already&nbsp;exist,&nbsp;function&nbsp;returns&nbsp;input&nbsp;unchanged.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;Missing&nbsp;coordinates&nbsp;are&nbsp;logged&nbsp;as&nbsp;warnings.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;Uses&nbsp;Route&nbsp;Master&nbsp;as&nbsp;fallback&nbsp;if&nbsp;Stop&nbsp;Location&nbsp;Data&nbsp;doesn't&nbsp;have&nbsp;match.<br>
+&nbsp;<br>
+Example:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;preprocessor&nbsp;=&nbsp;<a href="#ScheduleDataPreprocessor">ScheduleDataPreprocessor</a>(<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;...,<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;stop_location_data_path="path/to/Geofence&nbsp;Master.xlsx"<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;preprocessor.<a href="#ScheduleDataPreprocessor-load_data">load_data</a>()<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;trip_df&nbsp;=&nbsp;preprocessor.<a href="#ScheduleDataPreprocessor-filter_trip_data">filter_trip_data</a>(...)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;trip_df_with_coords&nbsp;=&nbsp;preprocessor.<a href="#ScheduleDataPreprocessor-add_location_info">add_location_info</a>(trip_df)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(f"Trips&nbsp;with&nbsp;start&nbsp;coords:&nbsp;{trip_df_with_coords['start_lat'].notna().sum()}")<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(f"Trips&nbsp;with&nbsp;end&nbsp;coords:&nbsp;{trip_df_with_coords['end_lat'].notna().sum()}")</tt></dd></dl>
+
+<dl><dt><a name="ScheduleDataPreprocessor-clean_active_form4"><strong>clean_active_form4</strong></a>(self, remove_end_date: str = '04-07-2025') -&gt; None</dt><dd><tt>Clean&nbsp;Active&nbsp;Form&nbsp;IV&nbsp;data&nbsp;by&nbsp;removing&nbsp;invalid&nbsp;entries&nbsp;and&nbsp;missing&nbsp;data.<br>
+&nbsp;<br>
+Performs&nbsp;the&nbsp;following&nbsp;cleaning&nbsp;operations:<br>
+1.&nbsp;Removes&nbsp;rows&nbsp;with&nbsp;specific&nbsp;end&nbsp;date&nbsp;(default:&nbsp;'04-07-2025')<br>
+2.&nbsp;Removes&nbsp;rows&nbsp;with&nbsp;missing&nbsp;critical&nbsp;columns&nbsp;('Schedule&nbsp;No',&nbsp;'Depot',&nbsp;'Schedule&nbsp;Type')<br>
+&nbsp;<br>
+Args:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;remove_end_date&nbsp;(str):&nbsp;Date&nbsp;string&nbsp;to&nbsp;filter&nbsp;out.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Default:&nbsp;'04-07-2025'.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Format:&nbsp;'DD-MM-YYYY'&nbsp;(e.g.,&nbsp;'04-07-2025').<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Rows&nbsp;with&nbsp;this&nbsp;end&nbsp;date&nbsp;will&nbsp;be&nbsp;removed.<br>
+&nbsp;<br>
+Returns:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;None<br>
+&nbsp;<br>
+Raises:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;ValueError:&nbsp;If&nbsp;Active&nbsp;Form&nbsp;IV&nbsp;data&nbsp;is&nbsp;not&nbsp;loaded.<br>
+&nbsp;<br>
+Side&nbsp;Effects:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Modifies&nbsp;self.<strong>active_form4</strong>&nbsp;in-place&nbsp;(creates&nbsp;copy).<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Logs&nbsp;cleaning&nbsp;statistics.<br>
+&nbsp;<br>
+Example:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;preprocessor&nbsp;=&nbsp;<a href="#ScheduleDataPreprocessor">ScheduleDataPreprocessor</a>(...)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;preprocessor.<a href="#ScheduleDataPreprocessor-load_data">load_data</a>()<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;preprocessor.<a href="#ScheduleDataPreprocessor-clean_active_form4">clean_active_form4</a>(remove_end_date='04-07-2025')<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(f"Cleaned&nbsp;data:&nbsp;{len(preprocessor.active_form4)}&nbsp;records")</tt></dd></dl>
+
+<dl><dt><a name="ScheduleDataPreprocessor-clean_schedule_trip_master"><strong>clean_schedule_trip_master</strong></a>(self) -&gt; None</dt><dd><tt>Clean&nbsp;Schedule&nbsp;Trip&nbsp;Master&nbsp;data&nbsp;by&nbsp;removing&nbsp;invalid&nbsp;entries&nbsp;and&nbsp;duplicates.<br>
+&nbsp;<br>
+Performs&nbsp;the&nbsp;following&nbsp;cleaning&nbsp;operations:<br>
+1.&nbsp;Removes&nbsp;rows&nbsp;with&nbsp;missing&nbsp;'Schedule&nbsp;Number'<br>
+2.&nbsp;Removes&nbsp;duplicate&nbsp;rows<br>
+&nbsp;<br>
+Args:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;None<br>
+&nbsp;<br>
+Returns:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;None<br>
+&nbsp;<br>
+Raises:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;ValueError:&nbsp;If&nbsp;Schedule&nbsp;Trip&nbsp;Master&nbsp;data&nbsp;is&nbsp;not&nbsp;loaded.<br>
+&nbsp;<br>
+Side&nbsp;Effects:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Modifies&nbsp;self.<strong>schedule_trip_master</strong>&nbsp;in-place&nbsp;(creates&nbsp;copy).<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Logs&nbsp;cleaning&nbsp;statistics.<br>
+&nbsp;<br>
+Example:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;preprocessor&nbsp;=&nbsp;<a href="#ScheduleDataPreprocessor">ScheduleDataPreprocessor</a>(...)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;preprocessor.<a href="#ScheduleDataPreprocessor-load_data">load_data</a>()<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;preprocessor.<a href="#ScheduleDataPreprocessor-clean_schedule_trip_master">clean_schedule_trip_master</a>()<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(f"Cleaned&nbsp;data:&nbsp;{len(preprocessor.schedule_trip_master)}&nbsp;records")</tt></dd></dl>
+
+<dl><dt><a name="ScheduleDataPreprocessor-filter_by_depot_and_schedule_type"><strong>filter_by_depot_and_schedule_type</strong></a>(self, depot_list: List[str], schedule_types: List[str]) -&gt; pandas.core.frame.DataFrame</dt><dd><tt>Filter&nbsp;Active&nbsp;Form&nbsp;IV&nbsp;data&nbsp;by&nbsp;depot&nbsp;and&nbsp;schedule&nbsp;types.<br>
+&nbsp;<br>
+Filters&nbsp;the&nbsp;Active&nbsp;Form&nbsp;IV&nbsp;DataFrame&nbsp;to&nbsp;include&nbsp;only&nbsp;rows&nbsp;matching:<br>
+-&nbsp;Depot&nbsp;names&nbsp;in&nbsp;depot_list&nbsp;(case&nbsp;and&nbsp;whitespace&nbsp;insensitive)<br>
+-&nbsp;Schedule&nbsp;types&nbsp;in&nbsp;schedule_types&nbsp;(case&nbsp;and&nbsp;whitespace&nbsp;insensitive)<br>
+&nbsp;<br>
+Args:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;depot_list&nbsp;(List[str]):&nbsp;List&nbsp;of&nbsp;depot&nbsp;names&nbsp;to&nbsp;filter&nbsp;by.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Examples:&nbsp;['Depot-08',&nbsp;'Depot-17',&nbsp;'Depot-26'].<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Format:&nbsp;'Depot-XX'&nbsp;where&nbsp;XX&nbsp;is&nbsp;zero-padded&nbsp;depot&nbsp;number.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Matching&nbsp;is&nbsp;case-insensitive&nbsp;and&nbsp;strips&nbsp;whitespace.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;schedule_types&nbsp;(List[str]):&nbsp;List&nbsp;of&nbsp;schedule&nbsp;types&nbsp;to&nbsp;filter&nbsp;by.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Examples:&nbsp;['General&nbsp;Shift',&nbsp;'Day&nbsp;Out',&nbsp;'Night&nbsp;Out'].<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Common&nbsp;types:&nbsp;'General&nbsp;Shift',&nbsp;'Day&nbsp;Out',&nbsp;'Night&nbsp;Out',<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;'Late&nbsp;General&nbsp;Shift',&nbsp;'Night&nbsp;Service'.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Matching&nbsp;is&nbsp;case-insensitive&nbsp;and&nbsp;strips&nbsp;whitespace.<br>
+&nbsp;<br>
+Returns:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;pd.DataFrame:&nbsp;Filtered&nbsp;DataFrame&nbsp;containing&nbsp;only&nbsp;rows&nbsp;matching<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;the&nbsp;specified&nbsp;depot&nbsp;and&nbsp;schedule&nbsp;types.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Columns:&nbsp;All&nbsp;columns&nbsp;from&nbsp;Active&nbsp;Form&nbsp;IV.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Rows:&nbsp;Filtered&nbsp;subset&nbsp;matching&nbsp;criteria.<br>
+&nbsp;<br>
+Raises:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;ValueError:&nbsp;If&nbsp;Active&nbsp;Form&nbsp;IV&nbsp;data&nbsp;is&nbsp;not&nbsp;loaded.<br>
+&nbsp;<br>
+Example:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;preprocessor&nbsp;=&nbsp;<a href="#ScheduleDataPreprocessor">ScheduleDataPreprocessor</a>(...)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;preprocessor.<a href="#ScheduleDataPreprocessor-load_data">load_data</a>()<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;filtered_df&nbsp;=&nbsp;preprocessor.<a href="#ScheduleDataPreprocessor-filter_by_depot_and_schedule_type">filter_by_depot_and_schedule_type</a>(<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;depot_list=["Depot-08",&nbsp;"Depot-17"],<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;schedule_types=["Day&nbsp;Out",&nbsp;"General&nbsp;Shift"]<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(f"Filtered&nbsp;{len(filtered_df)}&nbsp;records")<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(f"Unique&nbsp;schedules:&nbsp;{filtered_df['Schedule&nbsp;No'].nunique()}")</tt></dd></dl>
+
+<dl><dt><a name="ScheduleDataPreprocessor-filter_by_route_number"><strong>filter_by_route_number</strong></a>(self, trip_df: pandas.core.frame.DataFrame, route_prefix: str) -&gt; pandas.core.frame.DataFrame</dt><dd><tt>Filter&nbsp;trips&nbsp;where&nbsp;Route&nbsp;Number&nbsp;starts&nbsp;with&nbsp;the&nbsp;given&nbsp;prefix.<br>
+&nbsp;<br>
+Filters&nbsp;trips&nbsp;to&nbsp;include&nbsp;only&nbsp;those&nbsp;where&nbsp;Route&nbsp;Number&nbsp;begins&nbsp;with<br>
+the&nbsp;specified&nbsp;prefix.&nbsp;Useful&nbsp;for&nbsp;focusing&nbsp;analysis&nbsp;on&nbsp;specific&nbsp;routes<br>
+(e.g.,&nbsp;all&nbsp;K-2&nbsp;variants:&nbsp;K-2,&nbsp;K-2A,&nbsp;K-21,&nbsp;K-2&nbsp;Exp,&nbsp;etc.).<br>
+&nbsp;<br>
+Args:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;trip_df&nbsp;(pd.DataFrame):&nbsp;Trip&nbsp;DataFrame&nbsp;to&nbsp;filter.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Required&nbsp;columns:&nbsp;'Route&nbsp;Number'.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;route_prefix&nbsp;(str):&nbsp;Route&nbsp;prefix&nbsp;to&nbsp;filter&nbsp;by.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Examples:&nbsp;'K-2',&nbsp;'221',&nbsp;'HSS'.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Matching&nbsp;is&nbsp;case-sensitive&nbsp;and&nbsp;checks&nbsp;if&nbsp;Route&nbsp;Number&nbsp;starts&nbsp;with&nbsp;prefix.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Empty&nbsp;strings&nbsp;match&nbsp;all&nbsp;routes.<br>
+&nbsp;<br>
+Returns:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;pd.DataFrame:&nbsp;Filtered&nbsp;DataFrame&nbsp;containing&nbsp;only&nbsp;trips&nbsp;where<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Route&nbsp;Number&nbsp;starts&nbsp;with&nbsp;route_prefix.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Columns:&nbsp;All&nbsp;columns&nbsp;from&nbsp;input&nbsp;DataFrame.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Rows:&nbsp;Filtered&nbsp;subset&nbsp;matching&nbsp;route&nbsp;prefix.<br>
+&nbsp;<br>
+Example:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;preprocessor&nbsp;=&nbsp;<a href="#ScheduleDataPreprocessor">ScheduleDataPreprocessor</a>(...)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;trip_df&nbsp;=&nbsp;preprocessor.<a href="#ScheduleDataPreprocessor-filter_trip_data">filter_trip_data</a>(...)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;k2_trips&nbsp;=&nbsp;preprocessor.<a href="#ScheduleDataPreprocessor-filter_by_route_number">filter_by_route_number</a>(trip_df,&nbsp;route_prefix="K-2")<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(f"K-2&nbsp;trips:&nbsp;{len(k2_trips)}")<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(f"K-2&nbsp;route&nbsp;variants:&nbsp;{k2_trips['Route&nbsp;Number'].unique()}")<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;#&nbsp;Output&nbsp;might&nbsp;include:&nbsp;['K-2',&nbsp;'K-2A',&nbsp;'K-21',&nbsp;'K-2&nbsp;Exp',&nbsp;...]</tt></dd></dl>
+
+<dl><dt><a name="ScheduleDataPreprocessor-filter_trip_data"><strong>filter_trip_data</strong></a>(self, schedule_numbers: Set[str]) -&gt; pandas.core.frame.DataFrame</dt><dd><tt>Filter&nbsp;trip&nbsp;data&nbsp;to&nbsp;include&nbsp;only&nbsp;specified&nbsp;schedules.<br>
+&nbsp;<br>
+Filters&nbsp;Schedule&nbsp;Trip&nbsp;Master&nbsp;to&nbsp;include&nbsp;only&nbsp;trips&nbsp;belonging&nbsp;to&nbsp;schedules<br>
+in&nbsp;the&nbsp;provided&nbsp;set.&nbsp;Results&nbsp;are&nbsp;sorted&nbsp;by&nbsp;Schedule&nbsp;Number&nbsp;and&nbsp;Trip&nbsp;Sequence<br>
+for&nbsp;chronological&nbsp;ordering.<br>
+&nbsp;<br>
+Args:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;schedule_numbers&nbsp;(Set[str]):&nbsp;Set&nbsp;of&nbsp;schedule&nbsp;numbers&nbsp;to&nbsp;include.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Typically&nbsp;output&nbsp;from&nbsp;<a href="#ScheduleDataPreprocessor-get_common_schedules">get_common_schedules</a>().<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Format:&nbsp;Set&nbsp;of&nbsp;strings&nbsp;(e.g.,&nbsp;{'S-1',&nbsp;'S-2',&nbsp;'S-3'}).<br>
+&nbsp;<br>
+Returns:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;pd.DataFrame:&nbsp;Filtered&nbsp;trip&nbsp;DataFrame&nbsp;containing&nbsp;only&nbsp;trips&nbsp;from<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;specified&nbsp;schedules.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Columns:&nbsp;All&nbsp;columns&nbsp;from&nbsp;Schedule&nbsp;Trip&nbsp;Master.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Rows:&nbsp;Filtered&nbsp;trips&nbsp;sorted&nbsp;by&nbsp;Schedule&nbsp;Number,&nbsp;then&nbsp;Trip&nbsp;Sequence.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Index:&nbsp;Reset&nbsp;to&nbsp;default&nbsp;(0,&nbsp;1,&nbsp;2,&nbsp;...).<br>
+&nbsp;<br>
+Raises:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;ValueError:&nbsp;If&nbsp;Schedule&nbsp;Trip&nbsp;Master&nbsp;data&nbsp;is&nbsp;not&nbsp;loaded.<br>
+&nbsp;<br>
+Example:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;preprocessor&nbsp;=&nbsp;<a href="#ScheduleDataPreprocessor">ScheduleDataPreprocessor</a>(...)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;preprocessor.<a href="#ScheduleDataPreprocessor-load_data">load_data</a>()<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;common_schedules&nbsp;=&nbsp;{'S-1',&nbsp;'S-2',&nbsp;'S-3'}<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;filtered_trips&nbsp;=&nbsp;preprocessor.<a href="#ScheduleDataPreprocessor-filter_trip_data">filter_trip_data</a>(common_schedules)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(f"Filtered&nbsp;{len(filtered_trips)}&nbsp;trips")<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(f"Across&nbsp;{filtered_trips['Schedule&nbsp;Number'].nunique()}&nbsp;schedules")<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(f"Schedule&nbsp;distribution:")<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(filtered_trips['Schedule&nbsp;Number'].value_counts())</tt></dd></dl>
+
+<dl><dt><a name="ScheduleDataPreprocessor-get_common_schedules"><strong>get_common_schedules</strong></a>(self, schedule_numbers: List[str]) -&gt; Set[str]</dt><dd><tt>Find&nbsp;common&nbsp;schedules&nbsp;between&nbsp;Form&nbsp;IV&nbsp;and&nbsp;Schedule&nbsp;Trip&nbsp;Master.<br>
+&nbsp;<br>
+Compares&nbsp;schedule&nbsp;numbers&nbsp;from&nbsp;Form&nbsp;IV&nbsp;with&nbsp;those&nbsp;in&nbsp;Schedule&nbsp;Trip&nbsp;Master<br>
+to&nbsp;find&nbsp;schedules&nbsp;that&nbsp;exist&nbsp;in&nbsp;both&nbsp;datasets.&nbsp;This&nbsp;is&nbsp;critical&nbsp;for&nbsp;ensuring<br>
+trip&nbsp;data&nbsp;exists&nbsp;for&nbsp;the&nbsp;schedules&nbsp;of&nbsp;interest.<br>
+&nbsp;<br>
+Args:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;schedule_numbers&nbsp;(List[str]):&nbsp;List&nbsp;of&nbsp;schedule&nbsp;numbers&nbsp;from&nbsp;Form&nbsp;IV.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Typically&nbsp;output&nbsp;from&nbsp;<a href="#ScheduleDataPreprocessor-get_unique_schedule_numbers">get_unique_schedule_numbers</a>().<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Format:&nbsp;List&nbsp;of&nbsp;strings&nbsp;(e.g.,&nbsp;['S-1',&nbsp;'S-2',&nbsp;'S-3']).<br>
+&nbsp;<br>
+Returns:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Set[str]:&nbsp;Set&nbsp;of&nbsp;common&nbsp;schedule&nbsp;numbers&nbsp;that&nbsp;exist&nbsp;in&nbsp;both:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;Form&nbsp;IV&nbsp;(schedule_numbers&nbsp;parameter)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;Schedule&nbsp;Trip&nbsp;Master&nbsp;(self.<strong>schedule_trip_master</strong>)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Empty&nbsp;set&nbsp;if&nbsp;no&nbsp;common&nbsp;schedules&nbsp;found.<br>
+&nbsp;<br>
+Raises:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;ValueError:&nbsp;If&nbsp;Schedule&nbsp;Trip&nbsp;Master&nbsp;data&nbsp;is&nbsp;not&nbsp;loaded.<br>
+&nbsp;<br>
+Example:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;preprocessor&nbsp;=&nbsp;<a href="#ScheduleDataPreprocessor">ScheduleDataPreprocessor</a>(...)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;preprocessor.<a href="#ScheduleDataPreprocessor-load_data">load_data</a>()<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;form4_schedules&nbsp;=&nbsp;['S-1',&nbsp;'S-2',&nbsp;'S-3']<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;common&nbsp;=&nbsp;preprocessor.<a href="#ScheduleDataPreprocessor-get_common_schedules">get_common_schedules</a>(form4_schedules)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(f"Found&nbsp;{len(common)}&nbsp;common&nbsp;schedules")<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(f"Only&nbsp;in&nbsp;Form&nbsp;IV:&nbsp;{set(form4_schedules)&nbsp;-&nbsp;common}")<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(f"Common:&nbsp;{common}")</tt></dd></dl>
+
+<dl><dt><a name="ScheduleDataPreprocessor-get_unique_schedule_numbers"><strong>get_unique_schedule_numbers</strong></a>(self, form4_df: pandas.core.frame.DataFrame) -&gt; List[str]</dt><dd><tt>Extract&nbsp;unique&nbsp;schedule&nbsp;numbers&nbsp;from&nbsp;Form&nbsp;IV&nbsp;DataFrame.<br>
+&nbsp;<br>
+Extracts&nbsp;all&nbsp;unique,&nbsp;non-null&nbsp;schedule&nbsp;numbers&nbsp;from&nbsp;the&nbsp;'Schedule&nbsp;No'&nbsp;column.<br>
+Useful&nbsp;for&nbsp;finding&nbsp;schedules&nbsp;that&nbsp;match&nbsp;certain&nbsp;criteria&nbsp;(depot,&nbsp;schedule&nbsp;type).<br>
+&nbsp;<br>
+Args:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;form4_df&nbsp;(pd.DataFrame):&nbsp;Filtered&nbsp;Form&nbsp;IV&nbsp;DataFrame.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Must&nbsp;contain&nbsp;'Schedule&nbsp;No'&nbsp;column.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Typically&nbsp;output&nbsp;from&nbsp;<a href="#ScheduleDataPreprocessor-filter_by_depot_and_schedule_type">filter_by_depot_and_schedule_type</a>().<br>
+&nbsp;<br>
+Returns:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;List[str]:&nbsp;List&nbsp;of&nbsp;unique&nbsp;schedule&nbsp;numbers.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Format:&nbsp;List&nbsp;of&nbsp;strings&nbsp;(e.g.,&nbsp;['S-1',&nbsp;'S-2',&nbsp;'S-3']).<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Empty&nbsp;list&nbsp;if&nbsp;no&nbsp;schedules&nbsp;found.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Excludes&nbsp;NaN&nbsp;values.<br>
+&nbsp;<br>
+Example:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;preprocessor&nbsp;=&nbsp;<a href="#ScheduleDataPreprocessor">ScheduleDataPreprocessor</a>(...)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;filtered_df&nbsp;=&nbsp;preprocessor.<a href="#ScheduleDataPreprocessor-filter_by_depot_and_schedule_type">filter_by_depot_and_schedule_type</a>(...)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;unique_schedules&nbsp;=&nbsp;preprocessor.<a href="#ScheduleDataPreprocessor-get_unique_schedule_numbers">get_unique_schedule_numbers</a>(filtered_df)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(f"Found&nbsp;{len(unique_schedules)}&nbsp;unique&nbsp;schedules")<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(f"First&nbsp;5:&nbsp;{unique_schedules[:5]}")</tt></dd></dl>
+
+<dl><dt><a name="ScheduleDataPreprocessor-load_data"><strong>load_data</strong></a>(self) -&gt; None</dt><dd><tt>Load&nbsp;all&nbsp;required&nbsp;data&nbsp;files&nbsp;into&nbsp;memory.<br>
+&nbsp;<br>
+Loads&nbsp;data&nbsp;from&nbsp;the&nbsp;configured&nbsp;file&nbsp;paths:<br>
+-&nbsp;Active&nbsp;Form&nbsp;IV&nbsp;(Excel):&nbsp;Skips&nbsp;first&nbsp;7&nbsp;rows&nbsp;and&nbsp;last&nbsp;2&nbsp;rows<br>
+-&nbsp;Schedule&nbsp;Trip&nbsp;Master:&nbsp;Auto-detects&nbsp;format&nbsp;(CSV/Excel)<br>
+-&nbsp;Stop&nbsp;Location&nbsp;Data:&nbsp;Optional,&nbsp;skips&nbsp;first&nbsp;7&nbsp;rows&nbsp;and&nbsp;last&nbsp;2&nbsp;rows<br>
+-&nbsp;Route&nbsp;Master:&nbsp;Optional&nbsp;CSV&nbsp;file<br>
+&nbsp;<br>
+Args:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;None<br>
+&nbsp;<br>
+Returns:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;None<br>
+&nbsp;<br>
+Raises:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;FileNotFoundError:&nbsp;If&nbsp;any&nbsp;required&nbsp;file&nbsp;is&nbsp;not&nbsp;found.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;ValueError:&nbsp;If&nbsp;Schedule&nbsp;Trip&nbsp;Master&nbsp;format&nbsp;is&nbsp;unsupported.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Exception:&nbsp;If&nbsp;file&nbsp;reading&nbsp;fails.<br>
+&nbsp;<br>
+Side&nbsp;Effects:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Sets&nbsp;instance&nbsp;attributes:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;self.<strong>active_form4</strong><br>
+&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;self.<strong>schedule_trip_master</strong><br>
+&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;self.<strong>stop_location_data</strong>&nbsp;(if&nbsp;path&nbsp;provided)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;self.<strong>route_master</strong>&nbsp;(if&nbsp;path&nbsp;provided)<br>
+&nbsp;<br>
+Example:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;preprocessor&nbsp;=&nbsp;<a href="#ScheduleDataPreprocessor">ScheduleDataPreprocessor</a>(...)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;preprocessor.<a href="#ScheduleDataPreprocessor-load_data">load_data</a>()<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(f"Loaded&nbsp;{len(preprocessor.active_form4)}&nbsp;Form&nbsp;IV&nbsp;records")<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(f"Loaded&nbsp;{len(preprocessor.schedule_trip_master)}&nbsp;trip&nbsp;records")</tt></dd></dl>
+
+<dl><dt><a name="ScheduleDataPreprocessor-prepare_time_data"><strong>prepare_time_data</strong></a>(self, trip_df: pandas.core.frame.DataFrame) -&gt; pandas.core.frame.DataFrame</dt><dd><tt>Prepare&nbsp;time-related&nbsp;data&nbsp;for&nbsp;optimization&nbsp;and&nbsp;analysis.<br>
+&nbsp;<br>
+Performs&nbsp;the&nbsp;following&nbsp;time&nbsp;data&nbsp;preparation:<br>
+1.&nbsp;Converts&nbsp;Start&nbsp;Time&nbsp;and&nbsp;End&nbsp;Time&nbsp;to&nbsp;datetime&nbsp;format<br>
+2.&nbsp;Calculates&nbsp;Trip&nbsp;Duration&nbsp;in&nbsp;minutes<br>
+3.&nbsp;Handles&nbsp;overnight&nbsp;trips&nbsp;(negative&nbsp;durations)<br>
+4.&nbsp;Creates&nbsp;unique&nbsp;Trip&nbsp;ID&nbsp;for&nbsp;each&nbsp;trip<br>
+&nbsp;<br>
+Args:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;trip_df&nbsp;(pd.DataFrame):&nbsp;Trip&nbsp;DataFrame&nbsp;to&nbsp;prepare.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Required&nbsp;columns:&nbsp;'Schedule&nbsp;Number',&nbsp;'Trip&nbsp;Sequence',&nbsp;'Route&nbsp;Number',<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;'Direction',&nbsp;'Start&nbsp;Time',&nbsp;'End&nbsp;Time'.<br>
+&nbsp;<br>
+Returns:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;pd.DataFrame:&nbsp;DataFrame&nbsp;with&nbsp;prepared&nbsp;time&nbsp;data.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;New&nbsp;columns:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;'Start&nbsp;Time':&nbsp;datetime&nbsp;(converted&nbsp;from&nbsp;original&nbsp;format)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;'End&nbsp;Time':&nbsp;datetime&nbsp;(converted&nbsp;from&nbsp;original&nbsp;format)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;'Trip&nbsp;Duration&nbsp;(min)':&nbsp;float&nbsp;(duration&nbsp;in&nbsp;minutes)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;'Trip&nbsp;ID':&nbsp;str&nbsp;(format:&nbsp;"ScheduleNumber_TripSequence_RouteNumber_Direction")<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Overnight&nbsp;trips:&nbsp;Duration&nbsp;adjusted&nbsp;by&nbsp;adding&nbsp;1440&nbsp;minutes&nbsp;(24&nbsp;hours).<br>
+&nbsp;<br>
+Example:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;preprocessor&nbsp;=&nbsp;<a href="#ScheduleDataPreprocessor">ScheduleDataPreprocessor</a>(...)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;trip_df&nbsp;=&nbsp;preprocessor.<a href="#ScheduleDataPreprocessor-filter_trip_data">filter_trip_data</a>(...)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;trip_df&nbsp;=&nbsp;preprocessor.<a href="#ScheduleDataPreprocessor-prepare_time_data">prepare_time_data</a>(trip_df)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(f"Average&nbsp;trip&nbsp;duration:&nbsp;{trip_df['Trip&nbsp;Duration&nbsp;(min)'].mean():.1f}&nbsp;minutes")<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(f"Trip&nbsp;IDs&nbsp;sample:&nbsp;{trip_df['Trip&nbsp;ID'].head(5).tolist()}")</tt></dd></dl>
+
+<dl><dt><a name="ScheduleDataPreprocessor-process_complete"><strong>process_complete</strong></a>(self, depot_list: List[str], schedule_types: List[str], route_prefix: Optional[str] = None, remove_missing_coords: bool = True) -&gt; pandas.core.frame.DataFrame</dt><dd><tt>Run&nbsp;the&nbsp;complete&nbsp;data&nbsp;processing&nbsp;pipeline.<br>
+&nbsp;<br>
+Executes&nbsp;all&nbsp;preprocessing&nbsp;steps&nbsp;in&nbsp;sequence:<br>
+1.&nbsp;Load&nbsp;data&nbsp;from&nbsp;all&nbsp;configured&nbsp;sources<br>
+2.&nbsp;Clean&nbsp;Active&nbsp;Form&nbsp;IV&nbsp;and&nbsp;Schedule&nbsp;Trip&nbsp;Master<br>
+3.&nbsp;Filter&nbsp;by&nbsp;depot&nbsp;and&nbsp;schedule&nbsp;types<br>
+4.&nbsp;Find&nbsp;common&nbsp;schedules&nbsp;between&nbsp;datasets<br>
+5.&nbsp;Filter&nbsp;trip&nbsp;data&nbsp;to&nbsp;common&nbsp;schedules<br>
+6.&nbsp;Add&nbsp;depot&nbsp;identifier<br>
+7.&nbsp;Add&nbsp;location&nbsp;information&nbsp;(lat/lon)<br>
+8.&nbsp;Remove&nbsp;schedules&nbsp;with&nbsp;missing&nbsp;coordinates&nbsp;(if&nbsp;requested)<br>
+9.&nbsp;Prepare&nbsp;time&nbsp;data<br>
+10.&nbsp;Filter&nbsp;by&nbsp;route&nbsp;prefix&nbsp;(if&nbsp;specified)<br>
+&nbsp;<br>
+Args:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;depot_list&nbsp;(List[str]):&nbsp;List&nbsp;of&nbsp;depot&nbsp;names&nbsp;to&nbsp;filter&nbsp;by.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Examples:&nbsp;['Depot-08',&nbsp;'Depot-17',&nbsp;'Depot-26'].<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Format:&nbsp;'Depot-XX'&nbsp;where&nbsp;XX&nbsp;is&nbsp;zero-padded&nbsp;depot&nbsp;number.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;schedule_types&nbsp;(List[str]):&nbsp;List&nbsp;of&nbsp;schedule&nbsp;types&nbsp;to&nbsp;filter&nbsp;by.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Examples:&nbsp;['General&nbsp;Shift',&nbsp;'Day&nbsp;Out',&nbsp;'Night&nbsp;Out'].<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Common&nbsp;types:&nbsp;'General&nbsp;Shift',&nbsp;'Day&nbsp;Out',&nbsp;'Night&nbsp;Out',<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;'Late&nbsp;General&nbsp;Shift',&nbsp;'Night&nbsp;Service'.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;route_prefix&nbsp;(Optional[str]):&nbsp;Optional&nbsp;route&nbsp;prefix&nbsp;to&nbsp;filter&nbsp;by.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Default:&nbsp;None&nbsp;(no&nbsp;route&nbsp;filtering).<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Examples:&nbsp;'K-2',&nbsp;'221',&nbsp;'HSS'.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;If&nbsp;provided,&nbsp;only&nbsp;trips&nbsp;with&nbsp;Route&nbsp;Number&nbsp;starting&nbsp;with&nbsp;prefix&nbsp;are&nbsp;included.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;remove_missing_coords&nbsp;(bool):&nbsp;Whether&nbsp;to&nbsp;remove&nbsp;schedules&nbsp;with&nbsp;missing&nbsp;coordinates.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Default:&nbsp;True.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;If&nbsp;True,&nbsp;schedules&nbsp;with&nbsp;any&nbsp;missing&nbsp;coordinate&nbsp;data&nbsp;are&nbsp;removed.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;If&nbsp;False,&nbsp;schedules&nbsp;with&nbsp;missing&nbsp;coordinates&nbsp;are&nbsp;kept&nbsp;(may&nbsp;cause&nbsp;issues&nbsp;downstream).<br>
+&nbsp;<br>
+Returns:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;pd.DataFrame:&nbsp;Fully&nbsp;processed&nbsp;trip&nbsp;DataFrame&nbsp;ready&nbsp;for&nbsp;analysis.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Columns&nbsp;include:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;'Schedule&nbsp;Number',&nbsp;'Trip&nbsp;Sequence',&nbsp;'Route&nbsp;Number',&nbsp;'Direction'<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;'Start&nbsp;Time',&nbsp;'End&nbsp;Time'&nbsp;(datetime)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;'Start&nbsp;Bus&nbsp;Stop&nbsp;ID',&nbsp;'End&nbsp;Bus&nbsp;Stop&nbsp;ID'<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;'start_lat',&nbsp;'start_lon',&nbsp;'end_lat',&nbsp;'end_lon'&nbsp;(coordinates)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;'Trip&nbsp;Duration&nbsp;(min)'&nbsp;(float)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;'Trip&nbsp;ID'&nbsp;(str)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;'Depot&nbsp;Identifier'&nbsp;(str)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Sorted&nbsp;by&nbsp;Schedule&nbsp;Number&nbsp;and&nbsp;Trip&nbsp;Sequence.<br>
+&nbsp;<br>
+Raises:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;ValueError:&nbsp;If&nbsp;required&nbsp;data&nbsp;files&nbsp;are&nbsp;not&nbsp;loaded.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;FileNotFoundError:&nbsp;If&nbsp;data&nbsp;files&nbsp;are&nbsp;not&nbsp;found.<br>
+&nbsp;<br>
+Example:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;preprocessor&nbsp;=&nbsp;<a href="#ScheduleDataPreprocessor">ScheduleDataPreprocessor</a>(<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;active_form4_path="Data/BMTC/Active&nbsp;Form&nbsp;IV&nbsp;(3).xlsx",<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;schedule_trip_master_path="Data/Schedule&nbsp;Trip&nbsp;Master&nbsp;Data&nbsp;Updated.csv",<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;stop_location_data_path="Data/BMTC/Geofence&nbsp;Master&nbsp;(3).xlsx"<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;processed_data&nbsp;=&nbsp;preprocessor.<a href="#ScheduleDataPreprocessor-process_complete">process_complete</a>(<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;depot_list=["Depot-08",&nbsp;"Depot-17",&nbsp;"Depot-26"],<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;schedule_types=["Day&nbsp;Out"],<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;route_prefix="K-2",<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;remove_missing_coords=True<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(f"Processed&nbsp;{len(processed_data)}&nbsp;trips")<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(f"Across&nbsp;{processed_data['Schedule&nbsp;Number'].nunique()}&nbsp;schedules")<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(f"From&nbsp;{processed_data['Depot&nbsp;Identifier'].nunique()}&nbsp;depots")<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;#&nbsp;Save&nbsp;processed&nbsp;data<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;processed_data.to_csv("processed_schedules.csv",&nbsp;index=False)</tt></dd></dl>
+
+<dl><dt><a name="ScheduleDataPreprocessor-remove_schedules_with_missing_coords"><strong>remove_schedules_with_missing_coords</strong></a>(self, trip_df: pandas.core.frame.DataFrame) -&gt; Tuple[pandas.core.frame.DataFrame, pandas.core.frame.DataFrame]</dt><dd><tt>Remove&nbsp;schedules&nbsp;that&nbsp;have&nbsp;any&nbsp;missing&nbsp;coordinates.<br>
+&nbsp;<br>
+Identifies&nbsp;schedules&nbsp;where&nbsp;any&nbsp;trip&nbsp;has&nbsp;missing:<br>
+-&nbsp;Start&nbsp;Bus&nbsp;Stop&nbsp;ID&nbsp;or&nbsp;End&nbsp;Bus&nbsp;Stop&nbsp;ID<br>
+-&nbsp;Start&nbsp;coordinates&nbsp;(Start&nbsp;Lat,&nbsp;Start&nbsp;Lon,&nbsp;start_lat,&nbsp;start_lon)<br>
+-&nbsp;End&nbsp;coordinates&nbsp;(End&nbsp;Lat,&nbsp;End&nbsp;Lon,&nbsp;end_lat,&nbsp;end_lon)<br>
+&nbsp;<br>
+Removes&nbsp;ALL&nbsp;trips&nbsp;from&nbsp;schedules&nbsp;with&nbsp;any&nbsp;missing&nbsp;coordinate&nbsp;data.<br>
+This&nbsp;ensures&nbsp;data&nbsp;quality&nbsp;for&nbsp;downstream&nbsp;analysis.<br>
+&nbsp;<br>
+Args:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;trip_df&nbsp;(pd.DataFrame):&nbsp;Trip&nbsp;DataFrame&nbsp;to&nbsp;clean.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Required&nbsp;columns:&nbsp;'Schedule&nbsp;Number',&nbsp;'Start&nbsp;Bus&nbsp;Stop&nbsp;ID',&nbsp;'End&nbsp;Bus&nbsp;Stop&nbsp;ID'.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Optional&nbsp;columns:&nbsp;'Start&nbsp;Lat',&nbsp;'Start&nbsp;Lon',&nbsp;'End&nbsp;Lat',&nbsp;'End&nbsp;Lon',<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;'start_lat',&nbsp;'start_lon',&nbsp;'end_lat',&nbsp;'end_lon'.<br>
+&nbsp;<br>
+Returns:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Tuple[pd.DataFrame,&nbsp;pd.DataFrame]:&nbsp;Tuple&nbsp;of&nbsp;(cleaned_df,&nbsp;removed_df).<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;cleaned_df:&nbsp;DataFrame&nbsp;with&nbsp;schedules&nbsp;containing&nbsp;complete&nbsp;coordinate&nbsp;data.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;removed_df:&nbsp;DataFrame&nbsp;containing&nbsp;removed&nbsp;trips.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Empty&nbsp;DataFrame&nbsp;if&nbsp;no&nbsp;schedules&nbsp;removed.<br>
+&nbsp;<br>
+Example:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;preprocessor&nbsp;=&nbsp;<a href="#ScheduleDataPreprocessor">ScheduleDataPreprocessor</a>(...)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;trip_df&nbsp;=&nbsp;preprocessor.<a href="#ScheduleDataPreprocessor-filter_trip_data">filter_trip_data</a>(...)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;trip_df&nbsp;=&nbsp;preprocessor.<a href="#ScheduleDataPreprocessor-add_location_info">add_location_info</a>(trip_df)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;cleaned_df,&nbsp;removed_df&nbsp;=&nbsp;preprocessor.<a href="#ScheduleDataPreprocessor-remove_schedules_with_missing_coords">remove_schedules_with_missing_coords</a>(trip_df)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(f"Kept&nbsp;{len(cleaned_df)}&nbsp;trips&nbsp;from&nbsp;{cleaned_df['Schedule&nbsp;Number'].nunique()}&nbsp;schedules")<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(f"Removed&nbsp;{len(removed_df)}&nbsp;trips&nbsp;from&nbsp;{removed_df['Schedule&nbsp;Number'].nunique()}&nbsp;schedules")</tt></dd></dl>
+
+<hr>
+Data descriptors defined here:<br>
+<dl><dt><strong>__dict__</strong></dt>
+<dd><tt>dictionary&nbsp;for&nbsp;instance&nbsp;variables&nbsp;(if&nbsp;defined)</tt></dd>
+</dl>
+<dl><dt><strong>__weakref__</strong></dt>
+<dd><tt>list&nbsp;of&nbsp;weak&nbsp;references&nbsp;to&nbsp;the&nbsp;object&nbsp;(if&nbsp;defined)</tt></dd>
+</dl>
+</td></tr></table></td></tr></table><p>
+<table width="100%" cellspacing=0 cellpadding=2 border=0 summary="section">
+<tr bgcolor="#55aa55">
+<td colspan=3 valign=bottom>&nbsp;<br>
+<font color="#ffffff" face="helvetica, arial"><big><strong>Data</strong></big></font></td></tr>
+    
+<tr><td bgcolor="#55aa55"><tt>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</tt></td><td>&nbsp;</td>
+<td width="100%"><strong>Dict</strong> = typing.Dict<br>
+<strong>List</strong> = typing.List<br>
+<strong>Optional</strong> = typing.Optional<br>
+<strong>Set</strong> = typing.Set<br>
+<strong>Tuple</strong> = typing.Tuple<br>
+<strong>Union</strong> = typing.Union<br>
+<strong>logger</strong> = &lt;Logger data_preprocessing_pipeline (INFO)&gt;</td></tr></table>
+</body></html>

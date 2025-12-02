@@ -1,0 +1,685 @@
+
+<!DOCTYPE html>
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>data_integration_pipeline &#8212; Transport Stack Data Pipelines 1.0.0 documentation</title>
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css" />
+    <link rel="stylesheet" type="text/css" href="../_static/classic.css" />
+    
+    <script data-url_root="../" id="documentation_options" src="../_static/documentation_options.js"></script>
+    <script src="../_static/jquery.js"></script>
+    <script src="../_static/underscore.js"></script>
+    <script src="../_static/_sphinx_javascript_frameworks_compat.js"></script>
+    <script src="../_static/doctools.js"></script>
+    
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" /> 
+  </head><body>
+    <div class="related" role="navigation" aria-label="related navigation">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="../genindex.html" title="General Index"
+             accesskey="I">index</a></li>
+        <li class="right" >
+          <a href="../py-modindex.html" title="Python Module Index"
+             >modules</a> |</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Transport Stack Data Pipelines 1.0.0 documentation</a> &#187;</li>
+          <li class="nav-item nav-item-1"><a href="index.html" accesskey="U">Module code</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">data_integration_pipeline</a></li> 
+      </ul>
+    </div>  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          <div class="body" role="main">
+            
+  <h1>Source code for data_integration_pipeline</h1><div class="highlight"><pre>
+<span></span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">Data Integration Pipeline for Schedule and Trip Data.</span>
+
+<span class="sd">This module provides functionality for:</span>
+<span class="sd">- Integrating schedule data with actual trip data</span>
+<span class="sd">- Combining actual trip durations with schedule data</span>
+<span class="sd">- Creating unified datasets for analysis</span>
+<span class="sd">- Schedule classification by route dedication</span>
+<span class="sd">- Route tagging (full vs cut routes)</span>
+
+<span class="sd">Note: Schedule trip master is generated from GTFS files.</span>
+
+<span class="sd">Example:</span>
+<span class="sd">    &gt;&gt;&gt; from data_integration_pipeline import ScheduleTripIntegrator</span>
+<span class="sd">    &gt;&gt;&gt; </span>
+<span class="sd">    &gt;&gt;&gt; integrator = ScheduleTripIntegrator(</span>
+<span class="sd">    ...     schedule_trip_master=processed_schedule_data,</span>
+<span class="sd">    ...     actual_trips_path=&quot;path/to/actual_trips.csv&quot;</span>
+<span class="sd">    ... )</span>
+<span class="sd">    &gt;&gt;&gt; </span>
+<span class="sd">    &gt;&gt;&gt; integrator.load_actual_trips()</span>
+<span class="sd">    &gt;&gt;&gt; integrated_data = integrator.integrate_with_actual_trips(</span>
+<span class="sd">    ...     on_columns=[&#39;Schedule Number&#39;, &#39;Trip Sequence&#39;],</span>
+<span class="sd">    ...     merge_strategy=&#39;left&#39;</span>
+<span class="sd">    ... )</span>
+<span class="sd">&quot;&quot;&quot;</span>
+
+<span class="kn">import</span> <span class="nn">pandas</span> <span class="k">as</span> <span class="nn">pd</span>
+<span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
+<span class="kn">from</span> <span class="nn">typing</span> <span class="kn">import</span> <span class="n">List</span><span class="p">,</span> <span class="n">Dict</span><span class="p">,</span> <span class="n">Set</span><span class="p">,</span> <span class="n">Tuple</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Union</span>
+<span class="kn">from</span> <span class="nn">pathlib</span> <span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">import</span> <span class="nn">logging</span>
+
+<span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="ScheduleTripIntegrator"><a class="viewcode-back" href="../integration.html#data_integration_pipeline.ScheduleTripIntegrator">[docs]</a><span class="k">class</span> <span class="nc">ScheduleTripIntegrator</span><span class="p">:</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Integrates schedule data with actual trip data and performs schedule classification.</span>
+<span class="sd">    </span>
+<span class="sd">    This class handles integration of schedule trip master data with:</span>
+<span class="sd">    - Actual trip data (with real durations, speeds, etc.)</span>
+<span class="sd">    - Provides classification and tagging capabilities</span>
+<span class="sd">    - Schedule trip master is generated from GTFS files</span>
+<span class="sd">    </span>
+<span class="sd">    Attributes:</span>
+<span class="sd">        schedule_trip_master (pd.DataFrame): Schedule trip master data (generated from GTFS)</span>
+<span class="sd">        actual_trips (pd.DataFrame): Actual trips data after loading</span>
+<span class="sd">        integrated_data (pd.DataFrame): Result of integration operations</span>
+<span class="sd">    </span>
+<span class="sd">    Example:</span>
+<span class="sd">        &gt;&gt;&gt; integrator = ScheduleTripIntegrator(</span>
+<span class="sd">        ...     schedule_trip_master=processed_data,</span>
+<span class="sd">        ...     actual_trips_path=&quot;Data/Latest_speeds/Trip_Master_Schedule_With_GraphDurations.csv&quot;</span>
+<span class="sd">        ... )</span>
+<span class="sd">        &gt;&gt;&gt; </span>
+<span class="sd">        &gt;&gt;&gt; integrator.load_actual_trips()</span>
+<span class="sd">        &gt;&gt;&gt; integrated = integrator.integrate_with_actual_trips()</span>
+<span class="sd">        &gt;&gt;&gt; </span>
+<span class="sd">        &gt;&gt;&gt; # Validate integration</span>
+<span class="sd">        &gt;&gt;&gt; is_valid, issues = integrator.validate_integration()</span>
+<span class="sd">        &gt;&gt;&gt; print(f&quot;Integration valid: {is_valid}&quot;)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    
+<div class="viewcode-block" id="ScheduleTripIntegrator.__init__"><a class="viewcode-back" href="../integration.html#data_integration_pipeline.ScheduleTripIntegrator.__init__">[docs]</a>    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span>
+                 <span class="n">schedule_trip_master</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span>
+                 <span class="n">actual_trips_path</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Initialize the Schedule Trip Integrator.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            schedule_trip_master (pd.DataFrame): DataFrame containing schedule trip master data.</span>
+<span class="sd">                Required columns: &#39;Schedule Number&#39;, &#39;Trip Sequence&#39;, &#39;Route Number&#39;,</span>
+<span class="sd">                &#39;Start Time&#39;, &#39;End Time&#39;, &#39;Start Bus Stop ID&#39;, &#39;End Bus Stop ID&#39;.</span>
+<span class="sd">                Typically output from ScheduleDataPreprocessor.process_complete().</span>
+<span class="sd">                This data is generated from GTFS files.</span>
+<span class="sd">            </span>
+<span class="sd">            actual_trips_path (Optional[str]): Path to actual trips CSV file.</span>
+<span class="sd">                Default: None.</span>
+<span class="sd">                Format: CSV file with actual trip data including durations, speeds, etc.</span>
+<span class="sd">                Required columns: &#39;Schedule Number&#39;, &#39;Trip Sequence&#39; (for merging).</span>
+<span class="sd">                Used to enrich schedule data with actual performance metrics.</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            None</span>
+<span class="sd">        </span>
+<span class="sd">        Example:</span>
+<span class="sd">            &gt;&gt;&gt; integrator = ScheduleTripIntegrator(</span>
+<span class="sd">            ...     schedule_trip_master=processed_data,</span>
+<span class="sd">            ...     actual_trips_path=&quot;Data/actual_trips.csv&quot;</span>
+<span class="sd">            ... )</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">schedule_trip_master</span> <span class="o">=</span> <span class="n">schedule_trip_master</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">actual_trips_path</span> <span class="o">=</span> <span class="n">actual_trips_path</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">actual_trips</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">integrated_data</span> <span class="o">=</span> <span class="kc">None</span></div>
+    
+<div class="viewcode-block" id="ScheduleTripIntegrator.load_actual_trips"><a class="viewcode-back" href="../integration.html#data_integration_pipeline.ScheduleTripIntegrator.load_actual_trips">[docs]</a>    <span class="k">def</span> <span class="nf">load_actual_trips</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Load actual trips data from CSV file.</span>
+<span class="sd">        </span>
+<span class="sd">        Loads actual trip data from the configured path. This data typically contains</span>
+<span class="sd">        real trip durations, speeds, distances, and other performance metrics that</span>
+<span class="sd">        can be merged with schedule data.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            None</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            None</span>
+<span class="sd">        </span>
+<span class="sd">        Raises:</span>
+<span class="sd">            FileNotFoundError: If actual_trips_path is provided but file not found.</span>
+<span class="sd">            Exception: If CSV reading fails.</span>
+<span class="sd">        </span>
+<span class="sd">        Side Effects:</span>
+<span class="sd">            Sets self.actual_trips to loaded DataFrame.</span>
+<span class="sd">            Logs warning if no path provided.</span>
+<span class="sd">        </span>
+<span class="sd">        Example:</span>
+<span class="sd">            &gt;&gt;&gt; integrator = ScheduleTripIntegrator(</span>
+<span class="sd">            ...     schedule_trip_master=processed_data,</span>
+<span class="sd">            ...     actual_trips_path=&quot;Data/actual_trips.csv&quot;</span>
+<span class="sd">            ... )</span>
+<span class="sd">            &gt;&gt;&gt; integrator.load_actual_trips()</span>
+<span class="sd">            &gt;&gt;&gt; print(f&quot;Loaded {len(integrator.actual_trips)} actual trips&quot;)</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">actual_trips_path</span><span class="p">:</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">actual_trips</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">actual_trips_path</span><span class="p">)</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Loaded actual trips: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">actual_trips</span><span class="p">)</span><span class="si">}</span><span class="s2"> records&quot;</span><span class="p">)</span>
+            <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Error loading actual trips: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+                <span class="k">raise</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;No actual trips path provided&quot;</span><span class="p">)</span></div>
+    
+<div class="viewcode-block" id="ScheduleTripIntegrator.integrate_with_actual_trips"><a class="viewcode-back" href="../integration.html#data_integration_pipeline.ScheduleTripIntegrator.integrate_with_actual_trips">[docs]</a>    <span class="k">def</span> <span class="nf">integrate_with_actual_trips</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> 
+                                   <span class="n">on_columns</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+                                   <span class="n">merge_strategy</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s1">&#39;left&#39;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Integrate schedule data with actual trip data.</span>
+<span class="sd">        </span>
+<span class="sd">        Merges schedule trip master with actual trips data using specified columns.</span>
+<span class="sd">        Supports different merge strategies (left, right, inner, outer).</span>
+<span class="sd">        Automatically handles missing columns and uses available common columns.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            on_columns (Optional[List[str]]): List of columns to merge on.</span>
+<span class="sd">                Default: [&#39;Schedule Number&#39;, &#39;Trip Sequence&#39;].</span>
+<span class="sd">                Both DataFrames must contain these columns for successful merge.</span>
+<span class="sd">                If columns missing, function attempts to use available common columns.</span>
+<span class="sd">            </span>
+<span class="sd">            merge_strategy (str): Merge strategy to use.</span>
+<span class="sd">                Default: &#39;left&#39;.</span>
+<span class="sd">                Options:</span>
+<span class="sd">                - &#39;left&#39;: Keep all rows from schedule_trip_master</span>
+<span class="sd">                - &#39;right&#39;: Keep all rows from actual_trips</span>
+<span class="sd">                - &#39;inner&#39;: Keep only matching rows</span>
+<span class="sd">                - &#39;outer&#39;: Keep all rows from both DataFrames</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            pd.DataFrame: Integrated DataFrame containing merged data.</span>
+<span class="sd">                Columns: All columns from both DataFrames.</span>
+<span class="sd">                Column suffixes: &#39;_schedule&#39; for schedule columns, &#39;_actual&#39; for actual columns</span>
+<span class="sd">                (when duplicate column names exist).</span>
+<span class="sd">                Rows: Determined by merge_strategy.</span>
+<span class="sd">        </span>
+<span class="sd">        Raises:</span>
+<span class="sd">            ValueError: If actual trips data not loaded.</span>
+<span class="sd">            ValueError: If no common columns found for merging.</span>
+<span class="sd">        </span>
+<span class="sd">        Note:</span>
+<span class="sd">            - Missing columns are logged as warnings</span>
+<span class="sd">            - If on_columns not available, function uses available common columns</span>
+<span class="sd">            - Duplicate column names get suffixes &#39;_schedule&#39; and &#39;_actual&#39;</span>
+<span class="sd">        </span>
+<span class="sd">        Example:</span>
+<span class="sd">            &gt;&gt;&gt; integrator = ScheduleTripIntegrator(</span>
+<span class="sd">            ...     schedule_trip_master=processed_data,</span>
+<span class="sd">            ...     actual_trips_path=&quot;Data/actual_trips.csv&quot;</span>
+<span class="sd">            ... )</span>
+<span class="sd">            &gt;&gt;&gt; integrator.load_actual_trips()</span>
+<span class="sd">            &gt;&gt;&gt; </span>
+<span class="sd">            &gt;&gt;&gt; integrated = integrator.integrate_with_actual_trips(</span>
+<span class="sd">            ...     on_columns=[&#39;Schedule Number&#39;, &#39;Trip Sequence&#39;],</span>
+<span class="sd">            ...     merge_strategy=&#39;left&#39;</span>
+<span class="sd">            ... )</span>
+<span class="sd">            &gt;&gt;&gt; </span>
+<span class="sd">            &gt;&gt;&gt; print(f&quot;Integrated {len(integrated)} records&quot;)</span>
+<span class="sd">            &gt;&gt;&gt; print(f&quot;Columns: {integrated.columns.tolist()}&quot;)</span>
+<span class="sd">            &gt;&gt;&gt; </span>
+<span class="sd">            &gt;&gt;&gt; # Access merged columns</span>
+<span class="sd">            &gt;&gt;&gt; if &#39;duration_schedule&#39; in integrated.columns:</span>
+<span class="sd">            ...     print(&quot;Schedule duration available&quot;)</span>
+<span class="sd">            &gt;&gt;&gt; if &#39;duration_actual&#39; in integrated.columns:</span>
+<span class="sd">            ...     print(&quot;Actual duration available&quot;)</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">actual_trips</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;Actual trips data not loaded&quot;</span><span class="p">)</span>
+        
+        <span class="k">if</span> <span class="n">on_columns</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">on_columns</span> <span class="o">=</span> <span class="p">[</span><span class="s1">&#39;Schedule Number&#39;</span><span class="p">,</span> <span class="s1">&#39;Trip Sequence&#39;</span><span class="p">]</span>
+        
+        <span class="c1"># Ensure on_columns exist in both DataFrames</span>
+        <span class="n">missing_cols_schedule</span> <span class="o">=</span> <span class="p">[</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">on_columns</span> <span class="k">if</span> <span class="n">c</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">schedule_trip_master</span><span class="o">.</span><span class="n">columns</span><span class="p">]</span>
+        <span class="n">missing_cols_actual</span> <span class="o">=</span> <span class="p">[</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">on_columns</span> <span class="k">if</span> <span class="n">c</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">actual_trips</span><span class="o">.</span><span class="n">columns</span><span class="p">]</span>
+        
+        <span class="k">if</span> <span class="n">missing_cols_schedule</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Missing columns in schedule data: </span><span class="si">{</span><span class="n">missing_cols_schedule</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">missing_cols_actual</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Missing columns in actual trips: </span><span class="si">{</span><span class="n">missing_cols_actual</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+        
+        <span class="c1"># Create unique IDs for merging if needed</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">missing_cols_schedule</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">missing_cols_actual</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="c1"># Try alternative merge keys</span>
+            <span class="n">available_cols</span> <span class="o">=</span> <span class="p">[</span>
+                <span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">on_columns</span> 
+                <span class="k">if</span> <span class="n">c</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">schedule_trip_master</span><span class="o">.</span><span class="n">columns</span> <span class="ow">and</span> <span class="n">c</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">actual_trips</span><span class="o">.</span><span class="n">columns</span>
+            <span class="p">]</span>
+            
+            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">available_cols</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">&quot;No common columns found for merging&quot;</span><span class="p">)</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;Cannot merge: no common columns&quot;</span><span class="p">)</span>
+            
+            <span class="n">on_columns</span> <span class="o">=</span> <span class="n">available_cols</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Using columns for merging: </span><span class="si">{</span><span class="n">on_columns</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+        
+        <span class="c1"># Merge data</span>
+        <span class="n">integrated</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">schedule_trip_master</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">actual_trips</span><span class="p">,</span>
+            <span class="n">on</span><span class="o">=</span><span class="n">on_columns</span><span class="p">,</span>
+            <span class="n">how</span><span class="o">=</span><span class="n">merge_strategy</span><span class="p">,</span>
+            <span class="n">suffixes</span><span class="o">=</span><span class="p">(</span><span class="s1">&#39;_schedule&#39;</span><span class="p">,</span> <span class="s1">&#39;_actual&#39;</span><span class="p">)</span>
+        <span class="p">)</span>
+        
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Integrated data: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">integrated</span><span class="p">)</span><span class="si">}</span><span class="s2"> records&quot;</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">integrated_data</span> <span class="o">=</span> <span class="n">integrated</span>
+        
+        <span class="k">return</span> <span class="n">integrated</span></div>
+    
+<div class="viewcode-block" id="ScheduleTripIntegrator.add_depot_schedule_info"><a class="viewcode-back" href="../integration.html#data_integration_pipeline.ScheduleTripIntegrator.add_depot_schedule_info">[docs]</a>    <span class="k">def</span> <span class="nf">add_depot_schedule_info</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">form4_df</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Add depot and schedule type information from Form IV data.</span>
+<span class="sd">        </span>
+<span class="sd">        Merges depot and schedule type information from Active Form IV with</span>
+<span class="sd">        schedule trip master data. This enriches trip data with depot assignment</span>
+<span class="sd">        and schedule type classification.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            form4_df (pd.DataFrame): Form IV DataFrame.</span>
+<span class="sd">                Required columns: &#39;Schedule No&#39;, &#39;Depot&#39;, &#39;Schedule Type&#39;.</span>
+<span class="sd">                Typically output from Active Form IV filtering.</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            pd.DataFrame: DataFrame with depot and schedule type added.</span>
+<span class="sd">                New columns:</span>
+<span class="sd">                - &#39;Depot&#39;: Depot name (str, e.g., &#39;Depot-08&#39;)</span>
+<span class="sd">                - &#39;Schedule Type&#39;: Schedule type (str, e.g., &#39;Day Out&#39;)</span>
+<span class="sd">                Merged on &#39;Schedule Number&#39; (left join).</span>
+<span class="sd">                Missing values: NaN if schedule not found in Form IV.</span>
+<span class="sd">        </span>
+<span class="sd">        Raises:</span>
+<span class="sd">            ValueError: If schedule trip master not available.</span>
+<span class="sd">        </span>
+<span class="sd">        Example:</span>
+<span class="sd">            &gt;&gt;&gt; integrator = ScheduleTripIntegrator(schedule_trip_master=trip_data)</span>
+<span class="sd">            &gt;&gt;&gt; form4_df = preprocessor.filter_by_depot_and_schedule_type(...)</span>
+<span class="sd">            &gt;&gt;&gt; </span>
+<span class="sd">            &gt;&gt;&gt; enriched = integrator.add_depot_schedule_info(form4_df)</span>
+<span class="sd">            &gt;&gt;&gt; print(f&quot;Added depot info to {enriched[&#39;Depot&#39;].notna().sum()} trips&quot;)</span>
+<span class="sd">            &gt;&gt;&gt; print(f&quot;Depot distribution:&quot;)</span>
+<span class="sd">            &gt;&gt;&gt; print(enriched[&#39;Depot&#39;].value_counts())</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">schedule_trip_master</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;Schedule trip master not available&quot;</span><span class="p">)</span>
+        
+        <span class="n">integrated</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">schedule_trip_master</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span>
+            <span class="n">form4_df</span><span class="p">[[</span><span class="s1">&#39;Schedule No&#39;</span><span class="p">,</span> <span class="s1">&#39;Depot&#39;</span><span class="p">,</span> <span class="s1">&#39;Schedule Type&#39;</span><span class="p">]]</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span>
+                <span class="n">columns</span><span class="o">=</span><span class="p">{</span><span class="s1">&#39;Schedule No&#39;</span><span class="p">:</span> <span class="s1">&#39;Schedule Number&#39;</span><span class="p">}</span>
+            <span class="p">),</span>
+            <span class="n">on</span><span class="o">=</span><span class="s1">&#39;Schedule Number&#39;</span><span class="p">,</span>
+            <span class="n">how</span><span class="o">=</span><span class="s1">&#39;left&#39;</span>
+        <span class="p">)</span>
+        
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Added depot and schedule type information&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">integrated</span></div>
+    
+<div class="viewcode-block" id="ScheduleTripIntegrator.classify_schedules_by_dedication"><a class="viewcode-back" href="../integration.html#data_integration_pipeline.ScheduleTripIntegrator.classify_schedules_by_dedication">[docs]</a>    <span class="k">def</span> <span class="nf">classify_schedules_by_dedication</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span>
+                                       <span class="n">trip_df</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span>
+                                       <span class="n">route_prefix</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+                                       <span class="n">depot_keywords</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">]:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Classify schedules into dedicated and non-dedicated based on route prefix.</span>
+<span class="sd">        </span>
+<span class="sd">        A schedule is classified as:</span>
+<span class="sd">        - Dedicated: All routes served by the schedule start with route_prefix</span>
+<span class="sd">        - Non-Dedicated: Schedule serves routes starting with route_prefix AND other routes</span>
+<span class="sd">        - Unexpected: Schedule doesn&#39;t serve any routes starting with route_prefix</span>
+<span class="sd">        </span>
+<span class="sd">        Depot pullout/pullin trips can be excluded from classification using depot_keywords.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            trip_df (pd.DataFrame): Trip DataFrame to classify.</span>
+<span class="sd">                Required columns: &#39;Schedule Number&#39;, &#39;Route Number&#39;.</span>
+<span class="sd">                Optional columns: &#39;Depot Identifier&#39;, &#39;Start Bus Stop ID&#39;, &#39;End Bus Stop ID&#39;.</span>
+<span class="sd">            </span>
+<span class="sd">            route_prefix (str): Route prefix to classify by.</span>
+<span class="sd">                Examples: &#39;K-2&#39;, &#39;221&#39;, &#39;HSS&#39;.</span>
+<span class="sd">                Classification checks if routes served start with this prefix.</span>
+<span class="sd">            </span>
+<span class="sd">            depot_keywords (Optional[List[str]]): List of depot keywords to exclude from classification.</span>
+<span class="sd">                Default: None.</span>
+<span class="sd">                Examples: [&#39;D8&#39;, &#39;F8&#39;] for Depot-08.</span>
+<span class="sd">                If depot_keywords provided AND &#39;Depot Identifier&#39; in trip_df:</span>
+<span class="sd">                - Depot trips matching keywords are excluded from route analysis</span>
+<span class="sd">                - Helps focus on revenue trips vs depot operations</span>
+<span class="sd">                Pattern matching: Checks Route Number, Start Bus Stop ID, End Bus Stop ID</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]: Tuple of:</span>
+<span class="sd">                dedicated_df: DataFrame with trips from dedicated schedules.</span>
+<span class="sd">                    Contains only schedules where ALL routes served start with route_prefix.</span>
+<span class="sd">                </span>
+<span class="sd">                non_dedicated_df: DataFrame with trips from non-dedicated schedules.</span>
+<span class="sd">                    Contains schedules serving route_prefix routes AND other routes.</span>
+<span class="sd">                </span>
+<span class="sd">                summary_df: DataFrame with classification summary.</span>
+<span class="sd">                    Columns:</span>
+<span class="sd">                    - &#39;Schedule Number&#39;: Schedule identifier</span>
+<span class="sd">                    - &#39;Depot&#39;: Depot name (or &#39;Unknown&#39;)</span>
+<span class="sd">                    - &#39;Routes Served&#39;: Comma-separated list of routes served</span>
+<span class="sd">                    - &#39;Classification&#39;: &#39;Dedicated&#39;, &#39;Non-Dedicated&#39;, or &#39;Unexpected&#39;</span>
+<span class="sd">        </span>
+<span class="sd">        Example:</span>
+<span class="sd">            &gt;&gt;&gt; integrator = ScheduleTripIntegrator(schedule_trip_master=trip_data)</span>
+<span class="sd">            &gt;&gt;&gt; </span>
+<span class="sd">            &gt;&gt;&gt; dedicated, non_dedicated, summary = integrator.classify_schedules_by_dedication(</span>
+<span class="sd">            ...     trip_df=processed_data,</span>
+<span class="sd">            ...     route_prefix=&quot;K-2&quot;,</span>
+<span class="sd">            ...     depot_keywords=None</span>
+<span class="sd">            ... )</span>
+<span class="sd">            &gt;&gt;&gt; </span>
+<span class="sd">            &gt;&gt;&gt; print(f&quot;Dedicated schedules: {len(dedicated)}&quot;)</span>
+<span class="sd">            &gt;&gt;&gt; print(f&quot;Non-dedicated schedules: {len(non_dedicated)}&quot;)</span>
+<span class="sd">            &gt;&gt;&gt; print(&quot;\nClassification Summary:&quot;)</span>
+<span class="sd">            &gt;&gt;&gt; print(summary.head(10))</span>
+<span class="sd">            &gt;&gt;&gt; </span>
+<span class="sd">            &gt;&gt;&gt; # Filter by depot</span>
+<span class="sd">            &gt;&gt;&gt; depot_keywords = [&#39;D8&#39;]  # For Depot-08</span>
+<span class="sd">            &gt;&gt;&gt; dedicated_depot, non_dedicated_depot, summary_depot = integrator.classify_schedules_by_dedication(</span>
+<span class="sd">            ...     trip_df=processed_data,</span>
+<span class="sd">            ...     route_prefix=&quot;K-2&quot;,</span>
+<span class="sd">            ...     depot_keywords=depot_keywords</span>
+<span class="sd">            ... )</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">trip_df</span> <span class="o">=</span> <span class="n">trip_df</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        
+        <span class="c1"># Get all route variants starting with the prefix</span>
+        <span class="n">target_routes</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span>
+            <span class="n">trip_df</span><span class="p">[</span><span class="s2">&quot;Route Number&quot;</span><span class="p">]</span>
+            <span class="o">.</span><span class="n">dropna</span><span class="p">()</span>
+            <span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span>
+            <span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+            <span class="o">.</span><span class="n">unique</span><span class="p">()</span>
+        <span class="p">)</span>
+        <span class="n">target_routes</span> <span class="o">=</span> <span class="p">{</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">target_routes</span> <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">route_prefix</span><span class="p">)}</span>
+        
+        <span class="n">dedicated_list</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">non_dedicated_list</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">summary</span> <span class="o">=</span> <span class="p">[]</span>
+        
+        <span class="k">for</span> <span class="n">sched</span> <span class="ow">in</span> <span class="n">trip_df</span><span class="p">[</span><span class="s2">&quot;Schedule Number&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">unique</span><span class="p">():</span>
+            <span class="c1"># Get depot for this schedule</span>
+            <span class="n">depot_name</span> <span class="o">=</span> <span class="n">trip_df</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span>
+                <span class="n">trip_df</span><span class="p">[</span><span class="s2">&quot;Schedule Number&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="n">sched</span><span class="p">,</span> <span class="s2">&quot;Depot Identifier&quot;</span>
+            <span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="s2">&quot;Depot Identifier&quot;</span> <span class="ow">in</span> <span class="n">trip_df</span><span class="o">.</span><span class="n">columns</span> <span class="k">else</span> <span class="kc">None</span>
+            
+            <span class="c1"># Get all trips for this schedule</span>
+            <span class="n">sched_trips</span> <span class="o">=</span> <span class="n">trip_df</span><span class="p">[</span><span class="n">trip_df</span><span class="p">[</span><span class="s2">&quot;Schedule Number&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="n">sched</span><span class="p">]</span>
+            
+            <span class="c1"># Remove depot pullout/pullin trips if depot_keywords provided</span>
+            <span class="k">if</span> <span class="n">depot_keywords</span> <span class="ow">and</span> <span class="n">depot_name</span><span class="p">:</span>
+                <span class="n">depot_number</span> <span class="o">=</span> <span class="n">depot_name</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">&quot;-&quot;</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">lstrip</span><span class="p">(</span><span class="s2">&quot;0&quot;</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">&quot;0&quot;</span>
+                <span class="n">depot_keyword</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;D</span><span class="si">{</span><span class="n">depot_number</span><span class="si">}</span><span class="s2">&quot;</span>
+                
+                <span class="kn">import</span> <span class="nn">re</span>
+                <span class="n">pattern</span> <span class="o">=</span> <span class="s2">&quot;|&quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">k</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">[</span><span class="n">depot_keyword</span><span class="p">]</span> <span class="o">+</span> <span class="n">depot_keywords</span><span class="p">)</span>
+                <span class="n">target_cols</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;Route Number&quot;</span><span class="p">,</span> <span class="s2">&quot;Start Bus Stop ID&quot;</span><span class="p">,</span> <span class="s2">&quot;End Bus Stop ID&quot;</span><span class="p">]</span>
+                
+                <span class="n">masks</span> <span class="o">=</span> <span class="p">[]</span>
+                <span class="k">for</span> <span class="n">col</span> <span class="ow">in</span> <span class="n">target_cols</span><span class="p">:</span>
+                    <span class="k">if</span> <span class="n">col</span> <span class="ow">in</span> <span class="n">sched_trips</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+                        <span class="n">masks</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">sched_trips</span><span class="p">[</span><span class="n">col</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">contains</span><span class="p">(</span><span class="n">pattern</span><span class="p">,</span> <span class="n">case</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">na</span><span class="o">=</span><span class="kc">False</span><span class="p">))</span>
+                
+                <span class="k">if</span> <span class="n">masks</span><span class="p">:</span>
+                    <span class="n">depot_mask</span> <span class="o">=</span> <span class="n">masks</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+                    <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">masks</span><span class="p">[</span><span class="mi">1</span><span class="p">:]:</span>
+                        <span class="n">depot_mask</span> <span class="o">=</span> <span class="n">depot_mask</span> <span class="o">|</span> <span class="n">m</span>
+                    <span class="n">sched_trips</span> <span class="o">=</span> <span class="n">sched_trips</span><span class="p">[</span><span class="o">~</span><span class="n">depot_mask</span><span class="p">]</span>
+            
+            <span class="c1"># Unique routes after removing depot trips</span>
+            <span class="n">unique_routes</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">sched_trips</span><span class="p">[</span><span class="s2">&quot;Route Number&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">dropna</span><span class="p">()</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+            
+            <span class="c1"># Classification</span>
+            <span class="k">if</span> <span class="n">unique_routes</span> <span class="ow">and</span> <span class="n">unique_routes</span><span class="o">.</span><span class="n">issubset</span><span class="p">(</span><span class="n">target_routes</span><span class="p">):</span>
+                <span class="n">dedicated_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">sched</span><span class="p">)</span>
+                <span class="n">status</span> <span class="o">=</span> <span class="s2">&quot;Dedicated&quot;</span>
+            <span class="k">elif</span> <span class="n">unique_routes</span> <span class="o">&amp;</span> <span class="n">target_routes</span><span class="p">:</span>  <span class="c1"># overlap exists but also has others</span>
+                <span class="n">non_dedicated_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">sched</span><span class="p">)</span>
+                <span class="n">status</span> <span class="o">=</span> <span class="s2">&quot;Non-Dedicated&quot;</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">status</span> <span class="o">=</span> <span class="s2">&quot;Unexpected&quot;</span>
+            
+            <span class="n">summary</span><span class="o">.</span><span class="n">append</span><span class="p">({</span>
+                <span class="s2">&quot;Schedule Number&quot;</span><span class="p">:</span> <span class="n">sched</span><span class="p">,</span>
+                <span class="s2">&quot;Depot&quot;</span><span class="p">:</span> <span class="n">depot_name</span> <span class="k">if</span> <span class="n">depot_name</span> <span class="k">else</span> <span class="s2">&quot;Unknown&quot;</span><span class="p">,</span>
+                <span class="s2">&quot;Routes Served&quot;</span><span class="p">:</span> <span class="s2">&quot;, &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">unique_routes</span><span class="p">))</span> <span class="k">if</span> <span class="n">unique_routes</span> <span class="k">else</span> <span class="s2">&quot;None&quot;</span><span class="p">,</span>
+                <span class="s2">&quot;Classification&quot;</span><span class="p">:</span> <span class="n">status</span>
+            <span class="p">})</span>
+        
+        <span class="n">dedicated_df</span> <span class="o">=</span> <span class="n">trip_df</span><span class="p">[</span><span class="n">trip_df</span><span class="p">[</span><span class="s2">&quot;Schedule Number&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">dedicated_list</span><span class="p">)]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        <span class="n">non_dedicated_df</span> <span class="o">=</span> <span class="n">trip_df</span><span class="p">[</span><span class="n">trip_df</span><span class="p">[</span><span class="s2">&quot;Schedule Number&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">non_dedicated_list</span><span class="p">)]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        <span class="n">summary_df</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">summary</span><span class="p">)</span>
+        
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Dedicated schedules: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">dedicated_list</span><span class="p">)</span><span class="si">}</span><span class="s2">, Non-dedicated: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">non_dedicated_list</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+        
+        <span class="k">return</span> <span class="n">dedicated_df</span><span class="p">,</span> <span class="n">non_dedicated_df</span><span class="p">,</span> <span class="n">summary_df</span></div>
+    
+<div class="viewcode-block" id="ScheduleTripIntegrator.tag_full_or_cut_routes"><a class="viewcode-back" href="../integration.html#data_integration_pipeline.ScheduleTripIntegrator.tag_full_or_cut_routes">[docs]</a>    <span class="k">def</span> <span class="nf">tag_full_or_cut_routes</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">trip_df</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span> <span class="n">route_prefix</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Tag routes as Full-Route or Cut-Route based on route prefix.</span>
+<span class="sd">        </span>
+<span class="sd">        Classifies routes into:</span>
+<span class="sd">        - Full-Route: Route exactly matches route_prefix (e.g., &#39;K-2&#39;)</span>
+<span class="sd">        - Cut-Route: Route starts with route_prefix but has additional characters (e.g., &#39;K-2A&#39;, &#39;K-2 Exp&#39;)</span>
+<span class="sd">        - Other: Route doesn&#39;t start with route_prefix</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            trip_df (pd.DataFrame): Trip DataFrame to tag.</span>
+<span class="sd">                Required columns: &#39;Route Number&#39;.</span>
+<span class="sd">            </span>
+<span class="sd">            route_prefix (str): Route prefix to classify by.</span>
+<span class="sd">                Examples: &#39;K-2&#39;, &#39;221&#39;, &#39;HSS&#39;.</span>
+<span class="sd">                Matching is case-sensitive.</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            pd.DataFrame: DataFrame with &#39;Route Type&#39; column added.</span>
+<span class="sd">                New column:</span>
+<span class="sd">                - &#39;Route Type&#39;: str, values: &#39;Full-Route&#39;, &#39;Cut-Route&#39;, or &#39;Other&#39;</span>
+<span class="sd">                Classification logic:</span>
+<span class="sd">                - &#39;Full-Route&#39;: Route Number == route_prefix</span>
+<span class="sd">                - &#39;Cut-Route&#39;: Route Number starts with route_prefix but != route_prefix</span>
+<span class="sd">                - &#39;Other&#39;: Route Number doesn&#39;t start with route_prefix</span>
+<span class="sd">        </span>
+<span class="sd">        Example:</span>
+<span class="sd">            &gt;&gt;&gt; integrator = ScheduleTripIntegrator(schedule_trip_master=trip_data)</span>
+<span class="sd">            &gt;&gt;&gt; </span>
+<span class="sd">            &gt;&gt;&gt; tagged = integrator.tag_full_or_cut_routes(trip_data, route_prefix=&quot;K-2&quot;)</span>
+<span class="sd">            &gt;&gt;&gt; </span>
+<span class="sd">            &gt;&gt;&gt; print(&quot;Route Type Distribution:&quot;)</span>
+<span class="sd">            &gt;&gt;&gt; print(tagged[&#39;Route Type&#39;].value_counts())</span>
+<span class="sd">            &gt;&gt;&gt; </span>
+<span class="sd">            &gt;&gt;&gt; full_routes = tagged[tagged[&#39;Route Type&#39;] == &#39;Full-Route&#39;]</span>
+<span class="sd">            &gt;&gt;&gt; cut_routes = tagged[tagged[&#39;Route Type&#39;] == &#39;Cut-Route&#39;]</span>
+<span class="sd">            &gt;&gt;&gt; </span>
+<span class="sd">            &gt;&gt;&gt; print(f&quot;Full routes: {len(full_routes)}&quot;)</span>
+<span class="sd">            &gt;&gt;&gt; print(f&quot;Cut routes: {len(cut_routes)}&quot;)</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">trip_df</span> <span class="o">=</span> <span class="n">trip_df</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        <span class="n">trip_df</span><span class="p">[</span><span class="s2">&quot;Route Number&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">trip_df</span><span class="p">[</span><span class="s2">&quot;Route Number&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+        
+        <span class="k">def</span> <span class="nf">classify</span><span class="p">(</span><span class="n">route</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">route</span> <span class="o">==</span> <span class="n">route_prefix</span><span class="p">:</span>
+                <span class="k">return</span> <span class="s2">&quot;Full-Route&quot;</span>
+            <span class="k">elif</span> <span class="n">route</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">route_prefix</span><span class="p">):</span>
+                <span class="k">return</span> <span class="s2">&quot;Cut-Route&quot;</span>
+            <span class="k">return</span> <span class="s2">&quot;Other&quot;</span>
+        
+        <span class="n">trip_df</span><span class="p">[</span><span class="s2">&quot;Route Type&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">trip_df</span><span class="p">[</span><span class="s2">&quot;Route Number&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">apply</span><span class="p">(</span><span class="n">classify</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">trip_df</span></div>
+    
+<div class="viewcode-block" id="ScheduleTripIntegrator.get_route_schedules"><a class="viewcode-back" href="../integration.html#data_integration_pipeline.ScheduleTripIntegrator.get_route_schedules">[docs]</a>    <span class="k">def</span> <span class="nf">get_route_schedules</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">trip_df</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span> <span class="n">route_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get all schedules serving a specific route.</span>
+<span class="sd">        </span>
+<span class="sd">        Filters trip data to include all schedules that serve trips on routes</span>
+<span class="sd">        starting with the given route_id. Includes ALL trips from those schedules,</span>
+<span class="sd">        not just trips on the specified route.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            trip_df (pd.DataFrame): Trip DataFrame to filter.</span>
+<span class="sd">                Required columns: &#39;Schedule Number&#39;, &#39;Route Number&#39;.</span>
+<span class="sd">            </span>
+<span class="sd">            route_id (str): Route ID to filter by.</span>
+<span class="sd">                Examples: &#39;K-2&#39;, &#39;221&#39;, &#39;HSS&#39;.</span>
+<span class="sd">                Matching checks if Route Number starts with route_id (with variations:</span>
+<span class="sd">                route_id, route_id_, route_id ).</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            pd.DataFrame: Filtered DataFrame containing all trips from schedules</span>
+<span class="sd">                that serve the specified route.</span>
+<span class="sd">                Columns: All columns from input DataFrame.</span>
+<span class="sd">                Rows: All trips from schedules serving route_id (including trips on other routes).</span>
+<span class="sd">                Logic: If a schedule has ANY trip on route_id, ALL trips from that schedule are included.</span>
+<span class="sd">        </span>
+<span class="sd">        Example:</span>
+<span class="sd">            &gt;&gt;&gt; integrator = ScheduleTripIntegrator(schedule_trip_master=trip_data)</span>
+<span class="sd">            &gt;&gt;&gt; </span>
+<span class="sd">            &gt;&gt;&gt; k2_schedules = integrator.get_route_schedules(trip_data, route_id=&#39;K-2&#39;)</span>
+<span class="sd">            &gt;&gt;&gt; </span>
+<span class="sd">            &gt;&gt;&gt; print(f&quot;Found {k2_schedules[&#39;Schedule Number&#39;].nunique()} schedules serving K-2&quot;)</span>
+<span class="sd">            &gt;&gt;&gt; print(f&quot;Total trips: {len(k2_schedules)}&quot;)</span>
+<span class="sd">            &gt;&gt;&gt; print(f&quot;Routes served: {k2_schedules[&#39;Route Number&#39;].unique()}&quot;)</span>
+<span class="sd">            &gt;&gt;&gt; # May include K-2, K-2A, and other routes if schedules serve multiple routes</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">prefixes</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s1">&#39;</span><span class="si">{</span><span class="n">route_id</span><span class="si">}</span><span class="s1">_&#39;</span><span class="p">,</span> <span class="sa">f</span><span class="s1">&#39;</span><span class="si">{</span><span class="n">route_id</span><span class="si">}</span><span class="s1"> &#39;</span><span class="p">,</span> <span class="sa">f</span><span class="s1">&#39;</span><span class="si">{</span><span class="n">route_id</span><span class="si">}</span><span class="s1">&#39;</span><span class="p">]</span>
+        
+        <span class="c1"># Get all trips from schedule_trip_master that start with route_id</span>
+        <span class="n">route_trips</span> <span class="o">=</span> <span class="n">trip_df</span><span class="p">[</span><span class="n">trip_df</span><span class="p">[</span><span class="s1">&#39;Route Number&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="nb">tuple</span><span class="p">(</span><span class="n">prefixes</span><span class="p">),</span> <span class="n">na</span><span class="o">=</span><span class="kc">False</span><span class="p">)]</span>
+        <span class="n">route_schedules</span> <span class="o">=</span> <span class="n">trip_df</span><span class="p">[</span><span class="n">trip_df</span><span class="p">[</span><span class="s1">&#39;Schedule Number&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">route_trips</span><span class="p">[</span><span class="s1">&#39;Schedule Number&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">unique</span><span class="p">())]</span>
+        
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Found </span><span class="si">{</span><span class="n">route_schedules</span><span class="p">[</span><span class="s1">&#39;Schedule Number&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">nunique</span><span class="p">()</span><span class="si">}</span><span class="s2"> schedules for route </span><span class="si">{</span><span class="n">route_id</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">route_schedules</span></div>
+    
+<div class="viewcode-block" id="ScheduleTripIntegrator.validate_integration"><a class="viewcode-back" href="../integration.html#data_integration_pipeline.ScheduleTripIntegrator.validate_integration">[docs]</a>    <span class="k">def</span> <span class="nf">validate_integration</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">bool</span><span class="p">,</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Validate integrated data for common data quality issues.</span>
+<span class="sd">        </span>
+<span class="sd">        Performs comprehensive validation checks:</span>
+<span class="sd">        1. Duplicate schedule-trip combinations</span>
+<span class="sd">        2. Missing critical columns</span>
+<span class="sd">        3. Data consistency (end time before start time)</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            None</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            Tuple[bool, List[str]]: Tuple of (is_valid, list_of_issues).</span>
+<span class="sd">                is_valid (bool): True if no issues found, False otherwise.</span>
+<span class="sd">                list_of_issues (List[str]): List of issue descriptions.</span>
+<span class="sd">                    Empty list if validation passes.</span>
+<span class="sd">                    Examples:</span>
+<span class="sd">                    - &quot;5 duplicate schedule-trip combinations found&quot;</span>
+<span class="sd">                    - &quot;Missing critical columns: [&#39;Schedule Number&#39;]&quot;</span>
+<span class="sd">                    - &quot;10 trips have end time before start time&quot;</span>
+<span class="sd">        </span>
+<span class="sd">        Note:</span>
+<span class="sd">            - Validation logs warnings for each issue found</span>
+<span class="sd">            - Returns True only if all checks pass</span>
+<span class="sd">            - Checks are performed on self.integrated_data</span>
+<span class="sd">        </span>
+<span class="sd">        Example:</span>
+<span class="sd">            &gt;&gt;&gt; integrator = ScheduleTripIntegrator(...)</span>
+<span class="sd">            &gt;&gt;&gt; integrator.integrate_with_actual_trips()</span>
+<span class="sd">            &gt;&gt;&gt; </span>
+<span class="sd">            &gt;&gt;&gt; is_valid, issues = integrator.validate_integration()</span>
+<span class="sd">            &gt;&gt;&gt; </span>
+<span class="sd">            &gt;&gt;&gt; if is_valid:</span>
+<span class="sd">            ...     print(&quot;Integration validation passed!&quot;)</span>
+<span class="sd">            ... else:</span>
+<span class="sd">            ...     print(f&quot;Found {len(issues)} issues:&quot;)</span>
+<span class="sd">            ...     for issue in issues:</span>
+<span class="sd">            ...         print(f&quot;  - {issue}&quot;)</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">integrated_data</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">False</span><span class="p">,</span> <span class="p">[</span><span class="s2">&quot;No integrated data available&quot;</span><span class="p">]</span>
+        
+        <span class="n">issues</span> <span class="o">=</span> <span class="p">[]</span>
+        
+        <span class="c1"># Check for duplicate schedule-trip combinations</span>
+        <span class="k">if</span> <span class="s1">&#39;Schedule Number&#39;</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">integrated_data</span><span class="o">.</span><span class="n">columns</span> <span class="ow">and</span> <span class="s1">&#39;Trip Sequence&#39;</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">integrated_data</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+            <span class="n">duplicates</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">integrated_data</span><span class="o">.</span><span class="n">duplicated</span><span class="p">(</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;Schedule Number&#39;</span><span class="p">,</span> <span class="s1">&#39;Trip Sequence&#39;</span><span class="p">])</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">duplicates</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="n">issues</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">duplicates</span><span class="si">}</span><span class="s2"> duplicate schedule-trip combinations found&quot;</span><span class="p">)</span>
+        
+        <span class="c1"># Check for missing critical columns</span>
+        <span class="n">critical_cols</span> <span class="o">=</span> <span class="p">[</span><span class="s1">&#39;Schedule Number&#39;</span><span class="p">,</span> <span class="s1">&#39;Trip Sequence&#39;</span><span class="p">]</span>
+        <span class="n">missing_cols</span> <span class="o">=</span> <span class="p">[</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">critical_cols</span> <span class="k">if</span> <span class="n">c</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">integrated_data</span><span class="o">.</span><span class="n">columns</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">missing_cols</span><span class="p">:</span>
+            <span class="n">issues</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Missing critical columns: </span><span class="si">{</span><span class="n">missing_cols</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+        
+        <span class="c1"># Check for data consistency</span>
+        <span class="k">if</span> <span class="s1">&#39;Start Time&#39;</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">integrated_data</span><span class="o">.</span><span class="n">columns</span> <span class="ow">and</span> <span class="s1">&#39;End Time&#39;</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">integrated_data</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+            <span class="n">invalid_times</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="n">pd</span><span class="o">.</span><span class="n">to_datetime</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">integrated_data</span><span class="p">[</span><span class="s1">&#39;End Time&#39;</span><span class="p">],</span> <span class="n">errors</span><span class="o">=</span><span class="s1">&#39;coerce&#39;</span><span class="p">)</span> <span class="o">&lt;</span>
+                <span class="n">pd</span><span class="o">.</span><span class="n">to_datetime</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">integrated_data</span><span class="p">[</span><span class="s1">&#39;Start Time&#39;</span><span class="p">],</span> <span class="n">errors</span><span class="o">=</span><span class="s1">&#39;coerce&#39;</span><span class="p">)</span>
+            <span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">invalid_times</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="n">issues</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">invalid_times</span><span class="si">}</span><span class="s2"> trips have end time before start time&quot;</span><span class="p">)</span>
+        
+        <span class="n">is_valid</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">issues</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span>
+        
+        <span class="k">if</span> <span class="n">is_valid</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Integration validation passed&quot;</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Integration validation found </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">issues</span><span class="p">)</span><span class="si">}</span><span class="s2"> issues&quot;</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">issue</span> <span class="ow">in</span> <span class="n">issues</span><span class="p">:</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;  - </span><span class="si">{</span><span class="n">issue</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+        
+        <span class="k">return</span> <span class="n">is_valid</span><span class="p">,</span> <span class="n">issues</span></div></div>
+</pre></div>
+
+            <div class="clearer"></div>
+          </div>
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="main navigation">
+        <div class="sphinxsidebarwrapper">
+<div id="searchbox" style="display: none" role="search">
+  <h3 id="searchlabel">Quick search</h3>
+    <div class="searchformwrapper">
+    <form class="search" action="../search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</div>
+<script>document.getElementById('searchbox').style.display = "block"</script>
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="related" role="navigation" aria-label="related navigation">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="../genindex.html" title="General Index"
+             >index</a></li>
+        <li class="right" >
+          <a href="../py-modindex.html" title="Python Module Index"
+             >modules</a> |</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Transport Stack Data Pipelines 1.0.0 documentation</a> &#187;</li>
+          <li class="nav-item nav-item-1"><a href="index.html" >Module code</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">data_integration_pipeline</a></li> 
+      </ul>
+    </div>
+    <div class="footer" role="contentinfo">
+        &#169; Copyright 2025, Transport Stack.
+      Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 5.0.2.
+    </div>
+  </body>
+</html>

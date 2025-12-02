@@ -1,0 +1,118 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.0 Transitional//EN">
+<html><head><title>Python: module data_pipeline_utils</title>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+</head><body bgcolor="#f0f0f8">
+
+<table width="100%" cellspacing=0 cellpadding=2 border=0 summary="heading">
+<tr bgcolor="#7799ee">
+<td valign=bottom>&nbsp;<br>
+<font color="#ffffff" face="helvetica, arial">&nbsp;<br><big><big><strong>data_pipeline_utils</strong></big></big></font></td
+><td align=right valign=bottom
+><font color="#ffffff" face="helvetica, arial"><a href=".">index</a><br><a href="file:/home/chetan/anaconda3/envs/TransportStack/Scripts/data_pipeline_utils.py">/home/chetan/anaconda3/envs/TransportStack/Scripts/data_pipeline_utils.py</a></font></td></tr></table>
+    <p><tt>Utility&nbsp;functions&nbsp;for&nbsp;data&nbsp;preprocessing&nbsp;and&nbsp;integration.<br>
+&nbsp;<br>
+Common&nbsp;functions&nbsp;for:<br>
+-&nbsp;Data&nbsp;validation<br>
+-&nbsp;Data&nbsp;cleaning<br>
+-&nbsp;Data&nbsp;quality&nbsp;checks<br>
+-&nbsp;Statistics&nbsp;and&nbsp;reporting</tt></p>
+<p>
+<table width="100%" cellspacing=0 cellpadding=2 border=0 summary="section">
+<tr bgcolor="#aa55cc">
+<td colspan=3 valign=bottom>&nbsp;<br>
+<font color="#ffffff" face="helvetica, arial"><big><strong>Modules</strong></big></font></td></tr>
+    
+<tr><td bgcolor="#aa55cc"><tt>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</tt></td><td>&nbsp;</td>
+<td width="100%"><table width="100%" summary="list"><tr><td width="25%" valign=top><a href="logging.html">logging</a><br>
+</td><td width="25%" valign=top><a href="numpy.html">numpy</a><br>
+</td><td width="25%" valign=top><a href="pandas.html">pandas</a><br>
+</td><td width="25%" valign=top></td></tr></table></td></tr></table><p>
+<table width="100%" cellspacing=0 cellpadding=2 border=0 summary="section">
+<tr bgcolor="#eeaa77">
+<td colspan=3 valign=bottom>&nbsp;<br>
+<font color="#ffffff" face="helvetica, arial"><big><strong>Functions</strong></big></font></td></tr>
+    
+<tr><td bgcolor="#eeaa77"><tt>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</tt></td><td>&nbsp;</td>
+<td width="100%"><dl><dt><a name="-clean_text_columns"><strong>clean_text_columns</strong></a>(df: pandas.core.frame.DataFrame, columns: List[str] = None) -&gt; pandas.core.frame.DataFrame</dt><dd><tt>Clean&nbsp;text&nbsp;columns&nbsp;by&nbsp;removing&nbsp;extra&nbsp;whitespace&nbsp;and&nbsp;converting&nbsp;to&nbsp;uppercase.<br>
+&nbsp;<br>
+Args:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;df:&nbsp;DataFrame&nbsp;to&nbsp;clean<br>
+&nbsp;&nbsp;&nbsp;&nbsp;columns:&nbsp;List&nbsp;of&nbsp;columns&nbsp;to&nbsp;clean&nbsp;(default:&nbsp;common&nbsp;text&nbsp;columns)<br>
+&nbsp;<br>
+Returns:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Cleaned&nbsp;DataFrame</tt></dd></dl>
+ <dl><dt><a name="-convert_time_columns"><strong>convert_time_columns</strong></a>(df: pandas.core.frame.DataFrame, time_columns: List[str] = None) -&gt; pandas.core.frame.DataFrame</dt><dd><tt>Convert&nbsp;time&nbsp;columns&nbsp;to&nbsp;datetime&nbsp;format.<br>
+&nbsp;<br>
+Args:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;df:&nbsp;DataFrame&nbsp;with&nbsp;time&nbsp;columns<br>
+&nbsp;&nbsp;&nbsp;&nbsp;time_columns:&nbsp;List&nbsp;of&nbsp;time&nbsp;column&nbsp;names&nbsp;(default:&nbsp;['Start&nbsp;Time',&nbsp;'End&nbsp;Time'])<br>
+&nbsp;<br>
+Returns:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;DataFrame&nbsp;with&nbsp;converted&nbsp;time&nbsp;columns</tt></dd></dl>
+ <dl><dt><a name="-ensure_unique_trip_ids"><strong>ensure_unique_trip_ids</strong></a>(df: pandas.core.frame.DataFrame) -&gt; pandas.core.frame.DataFrame</dt><dd><tt>Ensure&nbsp;unique&nbsp;trip&nbsp;IDs&nbsp;exist&nbsp;in&nbsp;the&nbsp;DataFrame.<br>
+&nbsp;<br>
+Args:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;df:&nbsp;Trip&nbsp;DataFrame<br>
+&nbsp;<br>
+Returns:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;DataFrame&nbsp;with&nbsp;Trip&nbsp;ID&nbsp;column&nbsp;added/updated</tt></dd></dl>
+ <dl><dt><a name="-get_schedule_trip_stats"><strong>get_schedule_trip_stats</strong></a>(df: pandas.core.frame.DataFrame) -&gt; Dict</dt><dd><tt>Get&nbsp;statistics&nbsp;for&nbsp;schedules&nbsp;and&nbsp;trips.<br>
+&nbsp;<br>
+Args:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;df:&nbsp;Trip&nbsp;DataFrame<br>
+&nbsp;<br>
+Returns:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Dictionary&nbsp;with&nbsp;statistics</tt></dd></dl>
+ <dl><dt><a name="-handle_missing_stops"><strong>handle_missing_stops</strong></a>(df: pandas.core.frame.DataFrame, route_master: pandas.core.frame.DataFrame = None) -&gt; pandas.core.frame.DataFrame</dt><dd><tt>Handle&nbsp;missing&nbsp;stop&nbsp;information.<br>
+&nbsp;<br>
+Args:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;df:&nbsp;Trip&nbsp;DataFrame<br>
+&nbsp;&nbsp;&nbsp;&nbsp;route_master:&nbsp;Optional&nbsp;Route&nbsp;Master&nbsp;DataFrame&nbsp;for&nbsp;reference<br>
+&nbsp;<br>
+Returns:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;DataFrame&nbsp;with&nbsp;missing&nbsp;stops&nbsp;handled</tt></dd></dl>
+ <dl><dt><a name="-print_data_statistics"><strong>print_data_statistics</strong></a>(df: pandas.core.frame.DataFrame, group_by: str = None) -&gt; None</dt><dd><tt>Print&nbsp;data&nbsp;statistics.<br>
+&nbsp;<br>
+Args:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;df:&nbsp;DataFrame&nbsp;to&nbsp;analyze<br>
+&nbsp;&nbsp;&nbsp;&nbsp;group_by:&nbsp;Optional&nbsp;column&nbsp;to&nbsp;group&nbsp;by</tt></dd></dl>
+ <dl><dt><a name="-remove_depot_trips"><strong>remove_depot_trips</strong></a>(df: pandas.core.frame.DataFrame, depot_keywords: List[str], kept_trips_file: Optional[str] = None) -&gt; Tuple[pandas.core.frame.DataFrame, pandas.core.frame.DataFrame]</dt><dd><tt>Remove&nbsp;trips&nbsp;that&nbsp;start&nbsp;or&nbsp;end&nbsp;at&nbsp;the&nbsp;depot.<br>
+&nbsp;<br>
+Args:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;df:&nbsp;Trip&nbsp;DataFrame<br>
+&nbsp;&nbsp;&nbsp;&nbsp;depot_keywords:&nbsp;List&nbsp;of&nbsp;depot&nbsp;keywords&nbsp;to&nbsp;identify&nbsp;depot&nbsp;trips<br>
+&nbsp;&nbsp;&nbsp;&nbsp;kept_trips_file:&nbsp;Optional&nbsp;path&nbsp;to&nbsp;save&nbsp;kept&nbsp;trips<br>
+&nbsp;<br>
+Returns:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Tuple&nbsp;of&nbsp;(kept_df,&nbsp;removed_df)</tt></dd></dl>
+ <dl><dt><a name="-standardize_column_names"><strong>standardize_column_names</strong></a>(df: pandas.core.frame.DataFrame, column_mapping: Dict[str, str] = None) -&gt; pandas.core.frame.DataFrame</dt><dd><tt>Standardize&nbsp;column&nbsp;names.<br>
+&nbsp;<br>
+Args:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;df:&nbsp;DataFrame&nbsp;to&nbsp;standardize<br>
+&nbsp;&nbsp;&nbsp;&nbsp;column_mapping:&nbsp;Optional&nbsp;dictionary&nbsp;mapping&nbsp;old&nbsp;names&nbsp;to&nbsp;new&nbsp;names<br>
+&nbsp;<br>
+Returns:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;DataFrame&nbsp;with&nbsp;standardized&nbsp;column&nbsp;names</tt></dd></dl>
+ <dl><dt><a name="-validate_data_quality"><strong>validate_data_quality</strong></a>(df: pandas.core.frame.DataFrame, required_columns: List[str] = None, check_duplicates: bool = True, check_missing: bool = True) -&gt; Tuple[bool, List[str]]</dt><dd><tt>Validate&nbsp;data&nbsp;quality.<br>
+&nbsp;<br>
+Args:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;df:&nbsp;DataFrame&nbsp;to&nbsp;validate<br>
+&nbsp;&nbsp;&nbsp;&nbsp;required_columns:&nbsp;List&nbsp;of&nbsp;required&nbsp;columns<br>
+&nbsp;&nbsp;&nbsp;&nbsp;check_duplicates:&nbsp;Whether&nbsp;to&nbsp;check&nbsp;for&nbsp;duplicates<br>
+&nbsp;&nbsp;&nbsp;&nbsp;check_missing:&nbsp;Whether&nbsp;to&nbsp;check&nbsp;for&nbsp;missing&nbsp;values<br>
+&nbsp;<br>
+Returns:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Tuple&nbsp;of&nbsp;(is_valid,&nbsp;list_of_issues)</tt></dd></dl>
+</td></tr></table><p>
+<table width="100%" cellspacing=0 cellpadding=2 border=0 summary="section">
+<tr bgcolor="#55aa55">
+<td colspan=3 valign=bottom>&nbsp;<br>
+<font color="#ffffff" face="helvetica, arial"><big><strong>Data</strong></big></font></td></tr>
+    
+<tr><td bgcolor="#55aa55"><tt>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</tt></td><td>&nbsp;</td>
+<td width="100%"><strong>Dict</strong> = typing.Dict<br>
+<strong>List</strong> = typing.List<br>
+<strong>Optional</strong> = typing.Optional<br>
+<strong>Tuple</strong> = typing.Tuple<br>
+<strong>logger</strong> = &lt;Logger data_pipeline_utils (INFO)&gt;</td></tr></table>
+</body></html>

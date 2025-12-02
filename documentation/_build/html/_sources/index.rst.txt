@@ -1,0 +1,52 @@
+Transport Stack Data Pipelines - High-Level Overview
+======================================================
+
+Welcome to the high-level overview of the Transport Stack Data Pipelines.
+
+System Overview
+---------------
+
+The Transport Stack Data Pipelines provide a comprehensive solution for processing transit schedule and trip data using GTFS (General Transit Feed Specification) format.
+
+Architecture
+-----------
+
+The system consists of four main pipelines:
+
+1. **Preprocessing Pipeline**: Loads GTFS data and Active Form IV, generates schedule trip master
+2. **Integration Pipeline**: Merges schedule data with actual trip performance data
+3. **Analytics Pipeline**: Performs utilization, distance, and route analysis
+4. **Main Pipeline**: Unified interface for end-to-end workflows
+
+Quick Start
+-----------
+
+.. code-block:: python
+
+   from main_data_pipeline import ScheduleTripDataPipeline
+   
+   pipeline = ScheduleTripDataPipeline(
+       active_form4_path="Data/BMTC/Active Form IV (3).xlsx",
+       gtfs_routes_path="Data/GTFS/routes.txt",
+       gtfs_trips_path="Data/GTFS/trips.txt",
+       gtfs_stop_times_path="Data/GTFS/stop_times.txt",
+       gtfs_stops_path="Data/GTFS/stops.txt"
+   )
+   
+   result = pipeline.run_complete_pipeline(
+       depot_list=["Depot-08"],
+       schedule_types=["Day Out"],
+       route_prefix="K-2"
+   )
+
+Key Features
+------------
+
+- GTFS-based data processing
+- Comprehensive analytics capabilities
+- Flexible filtering and classification
+- Data quality validation
+- Multi-depot support
+
+For detailed documentation, see the full documentation in the `docs/` directory.
+

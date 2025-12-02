@@ -1,0 +1,2157 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Transport Stack Pipelines - Pydoc Documentation</title>
+    <meta charset="utf-8">
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f5f5;
+            line-height: 1.6;
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .header h1 {
+            margin: 0 0 10px 0;
+            font-size: 2.5em;
+        }
+        .header p {
+            margin: 5px 0;
+            opacity: 0.9;
+        }
+        .toc {
+            background-color: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .toc h2 {
+            color: #667eea;
+            margin-top: 0;
+        }
+        .toc ul {
+            list-style-type: none;
+            padding-left: 0;
+            column-count: 2;
+            column-gap: 20px;
+        }
+        .toc li {
+            margin: 8px 0;
+            break-inside: avoid;
+        }
+        .toc a {
+            color: #667eea;
+            text-decoration: none;
+            font-weight: 500;
+            padding: 5px 10px;
+            display: block;
+            border-radius: 5px;
+            transition: background-color 0.3s;
+        }
+        .toc a:hover {
+            background-color: #f0f0f0;
+            text-decoration: none;
+        }
+        .module-section {
+            background-color: white;
+            padding: 30px;
+            margin-bottom: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .module-title {
+            color: #667eea;
+            font-size: 2em;
+            border-bottom: 3px solid #667eea;
+            padding-bottom: 15px;
+            margin-bottom: 25px;
+        }
+        .class-section {
+            margin: 30px 0;
+            padding: 20px;
+            background-color: #f9f9f9;
+            border-left: 4px solid #667eea;
+            border-radius: 5px;
+        }
+        .class-name {
+            color: #e74c3c;
+            font-size: 1.5em;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        .function-section {
+            margin: 20px 0;
+            padding: 15px;
+            background-color: #fafafa;
+            border-left: 3px solid #27ae60;
+            border-radius: 5px;
+        }
+        .function-name {
+            color: #27ae60;
+            font-size: 1.2em;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        .signature {
+            font-family: 'Courier New', monospace;
+            background-color: #2c3e50;
+            color: #ecf0f1;
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+            overflow-x: auto;
+        }
+        .docstring {
+            background-color: #f8f9fa;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 10px 0;
+            white-space: pre-wrap;
+            border: 1px solid #dee2e6;
+        }
+        .method-list {
+            margin-left: 20px;
+            margin-top: 15px;
+        }
+        .method-item {
+            margin: 10px 0;
+            padding: 10px;
+            background-color: white;
+            border-radius: 5px;
+            border-left: 2px solid #3498db;
+        }
+        .error {
+            color: #e74c3c;
+            background-color: #ffeaea;
+            padding: 15px;
+            border-radius: 5px;
+            border-left: 4px solid #e74c3c;
+        }
+        pre {
+            background-color: #f8f9fa;
+            padding: 15px;
+            border-radius: 5px;
+            overflow-x: auto;
+            border: 1px solid #dee2e6;
+        }
+        code {
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+        }
+        .timestamp {
+            font-size: 0.9em;
+            opacity: 0.8;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🚌 Transport Stack Pipelines</h1>
+        <p><strong>Pydoc Documentation</strong> - Automatically Generated API Reference</p>
+        <p class="timestamp">Generated: 2025-11-06 00:38:51</p>
+    </div>
+
+<div class="toc"><h2>📚 Table of Contents</h2><ul><li><a href="#module-data_preprocessing_pipeline">data_preprocessing_pipeline</a></li><li><a href="#module-data_integration_pipeline">data_integration_pipeline</a></li><li><a href="#module-data_analytics_pipeline">data_analytics_pipeline</a></li><li><a href="#module-main_data_pipeline">main_data_pipeline</a></li><li><a href="#module-vehicle_scheduling_pipeline">vehicle_scheduling_pipeline</a></li><li><a href="#module-data_pipeline_utils">data_pipeline_utils</a></li></ul></div>
+
+        <div class="module-section" id="module-data_preprocessing_pipeline">
+            <h2 class="module-title">data_preprocessing_pipeline</h2>
+        
+                <div class="docstring">
+                    <strong>Module Description:</strong><br>
+                    Data Preprocessing Pipeline for Schedule and Trip Data.
+
+This module provides a comprehensive pipeline for:
+- Loading and cleaning schedule data (Active Form IV)
+- Loading GTFS data and generating Schedule Trip Master from GTFS files
+- Filtering by depot, schedule type, route
+- Adding location information (lat/lon) from GTFS stops
+- Handling missing data
+- Time data preparation
+- Data validation and quality checks
+
+Example:
+    >>> from data_preprocessing_pipeline import ScheduleDataPreprocessor
+    >>> 
+    >>> preprocessor = ScheduleDataPreprocessor(
+    ...     active_form4_path="path/to/Active Form IV.xlsx",
+    ...     gtfs_routes_path="path/to/GTFS/routes.txt",
+    ...     gtfs_trips_path="path/to/GTFS/trips.txt",
+    ...     gtfs_stop_times_path="path/to/GTFS/stop_times.txt",
+    ...     gtfs_stops_path="path/to/GTFS/stops.txt"
+    ... )
+    >>> 
+    >>> processed_data = preprocessor.process_complete(
+    ...     depot_list=["Depot-08", "Depot-17"],
+    ...     schedule_types=["Day Out"],
+    ...     route_prefix="K-2"
+    ... )
+                </div>
+                
+                    <div class="class-section">
+                        <div class="class-name">class ScheduleDataPreprocessor</div>
+                    
+                        <div class="docstring">Preprocessor for schedule data from Active Form IV and Schedule Trip Master.
+
+This class handles the complete data preprocessing workflow including:
+- Loading data from multiple sources (Excel, CSV)
+- Cleaning and filtering data
+- Adding location information
+- Preparing time data
+- Quality validation
+
+Attributes:
+    active_form4 (pd.DataFrame): Active Form IV data after loading
+    schedule_trip_master (pd.DataFrame): Schedule Trip Master data generated from GTFS
+    routes (pd.DataFrame): GTFS routes data after loading
+    trips (pd.DataFrame): GTFS trips data after loading
+    stop_times (pd.DataFrame): GTFS stop_times data after loading
+    stops (pd.DataFrame): GTFS stops data after loading
+
+    Example:
+        >>> preprocessor = ScheduleDataPreprocessor(
+        ...     active_form4_path="Data/BMTC/Active Form IV (3).xlsx",
+        ...     gtfs_routes_path="Data/GTFS/routes.txt",
+        ...     gtfs_trips_path="Data/GTFS/trips.txt",
+        ...     gtfs_stop_times_path="Data/GTFS/stop_times.txt",
+        ...     gtfs_stops_path="Data/GTFS/stops.txt"
+        ... )
+        >>> 
+        >>> # Run complete preprocessing
+        >>> processed_data = preprocessor.process_complete(
+        ...     depot_list=["Depot-08", "Depot-17", "Depot-26"],
+        ...     schedule_types=["Day Out"],
+        ...     route_prefix="K-2",
+        ...     remove_missing_coords=True
+        ... )
+        >>> 
+        >>> print(f"Processed {len(processed_data)} trips")</div>
+                        <div class="method-list"><strong>Methods:</strong>
+                            <div class="method-item">
+                                <div class="function-name">__init__</div>
+                                <div class="signature">def (self, active_form4_path, gtfs_routes_path, gtfs_trips_path, gtfs_stop_times_path, gtfs_stops_path)</div>
+                                <div class="docstring">Initialize the Schedule Data Preprocessor.
+
+Args:
+    active_form4_path (str): Path to Active Form IV Excel file.
+        Expected format: Excel file with header starting at row 8 (skiprows=7).
+        Required columns: 'Schedule No', 'Depot', 'Schedule Type', 'End Date'.
+    
+    gtfs_routes_path (str): Path to GTFS routes.txt file.
+        Required columns: 'route_id', 'route_short_name'.
+    
+    gtfs_trips_path (str): Path to GTFS trips.txt file.
+        Required columns: 'route_id', 'trip_id', 'direction_id'.
+    
+    gtfs_stop_times_path (str): Path to GTFS stop_times.txt file.
+        Required columns: 'trip_id', 'stop_id', 'stop_sequence', 'departure_time', 'arrival_time'.
+    
+    gtfs_stops_path (str): Path to GTFS stops.txt file.
+        Required columns: 'stop_id', 'stop_code', 'stop_lat', 'stop_lon'.
+
+Returns:
+    None
+
+Raises:
+    FileNotFoundError: If any of the required files are not found.
+    ValueError: If file formats are unsupported.
+
+Example:
+    >>> preprocessor = ScheduleDataPreprocessor(
+    ...     active_form4_path="/path/to/Active Form IV.xlsx",
+    ...     gtfs_routes_path="/path/to/GTFS/routes.txt",
+    ...     gtfs_trips_path="/path/to/GTFS/trips.txt",
+    ...     gtfs_stop_times_path="/path/to/GTFS/stop_times.txt",
+    ...     gtfs_stops_path="/path/to/GTFS/stops.txt"
+    ... )</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">generate_schedule_trip_master_from_gtfs</div>
+                                <div class="signature">def (self)</div>
+                                <div class="docstring">Generate schedule_trip_master DataFrame from GTFS data.
+
+This function extracts schedule and trip information from GTFS files:
+- Merges trips with route names
+- Identifies start and end stops for each trip
+- Extracts schedule number and trip sequence from trip_id
+- Infers direction from direction_id or route/trip identifiers
+- Adds stop coordinates (lat/lon) for start and end stops
+
+Args:
+    None
+
+Returns:
+    pd.DataFrame: Schedule Trip Master DataFrame with columns:
+        - Schedule Number: Extracted from trip_id (pattern: "Schedule_TripSeq")
+        - Trip Sequence: Extracted from trip_id
+        - Route Number: Route short name from routes.txt
+        - Direction: Inferred from direction_id or route/trip identifiers ('UP', 'Down', 'Unknown')
+        - Start Bus Stop ID: Stop code of first stop
+        - Start Time: Departure time from first stop
+        - End Bus Stop ID: Stop code of last stop
+        - End Time: Arrival time at last stop
+        - start_lat: Latitude of start stop
+        - start_lon: Longitude of start stop
+        - end_lat: Latitude of end stop
+        - end_lon: Longitude of end stop
+
+Raises:
+    ValueError: If GTFS data is not loaded.
+
+Example:
+    >>> preprocessor = ScheduleDataPreprocessor(...)
+    >>> preprocessor.load_data()
+    >>> schedule_trip_master = preprocessor.generate_schedule_trip_master_from_gtfs()
+    >>> print(f"Generated {len(schedule_trip_master)} trips")</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">load_data</div>
+                                <div class="signature">def (self)</div>
+                                <div class="docstring">Load all required data files into memory.
+
+Loads data from the configured file paths:
+- Active Form IV (Excel): Skips first 7 rows and last 2 rows
+- GTFS routes.txt: Route information
+- GTFS trips.txt: Trip information
+- GTFS stop_times.txt: Stop time information
+- GTFS stops.txt: Stop information
+
+After loading GTFS files, generates schedule_trip_master from GTFS data.
+
+Args:
+    None
+
+Returns:
+    None
+
+Raises:
+    FileNotFoundError: If any required file is not found.
+    Exception: If file reading fails.
+
+Side Effects:
+    Sets instance attributes:
+    - self.active_form4
+    - self.routes
+    - self.trips
+    - self.stop_times
+    - self.stops
+    - self.schedule_trip_master (generated from GTFS)
+
+Example:
+    >>> preprocessor = ScheduleDataPreprocessor(...)
+    >>> preprocessor.load_data()
+    >>> print(f"Loaded {len(preprocessor.active_form4)} Form IV records")
+    >>> print(f"Generated {len(preprocessor.schedule_trip_master)} trip records from GTFS")</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">clean_active_form4</div>
+                                <div class="signature">def (self, remove_end_date)</div>
+                                <div class="docstring">Clean Active Form IV data by removing invalid entries and missing data.
+
+Performs the following cleaning operations:
+1. Removes rows with specific end date (default: '04-07-2025')
+2. Removes rows with missing critical columns ('Schedule No', 'Depot', 'Schedule Type')
+
+Args:
+    remove_end_date (str): Date string to filter out.
+        Default: '04-07-2025'.
+        Format: 'DD-MM-YYYY' (e.g., '04-07-2025').
+        Rows with this end date will be removed.
+
+Returns:
+    None
+
+Raises:
+    ValueError: If Active Form IV data is not loaded.
+
+Side Effects:
+    Modifies self.active_form4 in-place (creates copy).
+    Logs cleaning statistics.
+
+Example:
+    >>> preprocessor = ScheduleDataPreprocessor(...)
+    >>> preprocessor.load_data()
+    >>> preprocessor.clean_active_form4(remove_end_date='04-07-2025')
+    >>> print(f"Cleaned data: {len(preprocessor.active_form4)} records")</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">clean_schedule_trip_master</div>
+                                <div class="signature">def (self)</div>
+                                <div class="docstring">Clean Schedule Trip Master data by removing invalid entries and duplicates.
+
+Performs the following cleaning operations:
+1. Removes rows with missing 'Schedule Number'
+2. Removes duplicate rows
+
+Args:
+    None
+
+Returns:
+    None
+
+Raises:
+    ValueError: If Schedule Trip Master data is not loaded.
+
+Side Effects:
+    Modifies self.schedule_trip_master in-place (creates copy).
+    Logs cleaning statistics.
+
+Example:
+    >>> preprocessor = ScheduleDataPreprocessor(...)
+    >>> preprocessor.load_data()
+    >>> preprocessor.clean_schedule_trip_master()
+    >>> print(f"Cleaned data: {len(preprocessor.schedule_trip_master)} records")</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">filter_by_depot_and_schedule_type</div>
+                                <div class="signature">def (self, depot_list, schedule_types)</div>
+                                <div class="docstring">Filter Active Form IV data by depot and schedule types.
+
+Filters the Active Form IV DataFrame to include only rows matching:
+- Depot names in depot_list (case and whitespace insensitive)
+- Schedule types in schedule_types (case and whitespace insensitive)
+
+Args:
+    depot_list (List[str]): List of depot names to filter by.
+        Examples: ['Depot-08', 'Depot-17', 'Depot-26'].
+        Format: 'Depot-XX' where XX is zero-padded depot number.
+        Matching is case-insensitive and strips whitespace.
+    
+    schedule_types (List[str]): List of schedule types to filter by.
+        Examples: ['General Shift', 'Day Out', 'Night Out'].
+        Common types: 'General Shift', 'Day Out', 'Night Out',
+        'Late General Shift', 'Night Service'.
+        Matching is case-insensitive and strips whitespace.
+
+Returns:
+    pd.DataFrame: Filtered DataFrame containing only rows matching
+        the specified depot and schedule types.
+        Columns: All columns from Active Form IV.
+        Rows: Filtered subset matching criteria.
+
+Raises:
+    ValueError: If Active Form IV data is not loaded.
+
+Example:
+    >>> preprocessor = ScheduleDataPreprocessor(...)
+    >>> preprocessor.load_data()
+    >>> 
+    >>> filtered_df = preprocessor.filter_by_depot_and_schedule_type(
+    ...     depot_list=["Depot-08", "Depot-17"],
+    ...     schedule_types=["Day Out", "General Shift"]
+    ... )
+    >>> 
+    >>> print(f"Filtered {len(filtered_df)} records")
+    >>> print(f"Unique schedules: {filtered_df['Schedule No'].nunique()}")</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">get_unique_schedule_numbers</div>
+                                <div class="signature">def (self, form4_df)</div>
+                                <div class="docstring">Extract unique schedule numbers from Form IV DataFrame.
+
+Extracts all unique, non-null schedule numbers from the 'Schedule No' column.
+Useful for finding schedules that match certain criteria (depot, schedule type).
+
+Args:
+    form4_df (pd.DataFrame): Filtered Form IV DataFrame.
+        Must contain 'Schedule No' column.
+        Typically output from filter_by_depot_and_schedule_type().
+
+Returns:
+    List[str]: List of unique schedule numbers.
+        Format: List of strings (e.g., ['S-1', 'S-2', 'S-3']).
+        Empty list if no schedules found.
+        Excludes NaN values.
+
+Example:
+    >>> preprocessor = ScheduleDataPreprocessor(...)
+    >>> filtered_df = preprocessor.filter_by_depot_and_schedule_type(...)
+    >>> 
+    >>> unique_schedules = preprocessor.get_unique_schedule_numbers(filtered_df)
+    >>> print(f"Found {len(unique_schedules)} unique schedules")
+    >>> print(f"First 5: {unique_schedules[:5]}")</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">get_common_schedules</div>
+                                <div class="signature">def (self, schedule_numbers)</div>
+                                <div class="docstring">Find common schedules between Form IV and Schedule Trip Master.
+
+Compares schedule numbers from Form IV with those in Schedule Trip Master
+to find schedules that exist in both datasets. This is critical for ensuring
+trip data exists for the schedules of interest.
+
+Args:
+    schedule_numbers (List[str]): List of schedule numbers from Form IV.
+        Typically output from get_unique_schedule_numbers().
+        Format: List of strings (e.g., ['S-1', 'S-2', 'S-3']).
+
+Returns:
+    Set[str]: Set of common schedule numbers that exist in both:
+        - Form IV (schedule_numbers parameter)
+        - Schedule Trip Master (self.schedule_trip_master)
+        Empty set if no common schedules found.
+
+Raises:
+    ValueError: If Schedule Trip Master data is not loaded.
+
+Example:
+    >>> preprocessor = ScheduleDataPreprocessor(...)
+    >>> preprocessor.load_data()
+    >>> 
+    >>> form4_schedules = ['S-1', 'S-2', 'S-3']
+    >>> common = preprocessor.get_common_schedules(form4_schedules)
+    >>> 
+    >>> print(f"Found {len(common)} common schedules")
+    >>> print(f"Only in Form IV: {set(form4_schedules) - common}")
+    >>> print(f"Common: {common}")</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">filter_trip_data</div>
+                                <div class="signature">def (self, schedule_numbers)</div>
+                                <div class="docstring">Filter trip data to include only specified schedules.
+
+Filters Schedule Trip Master to include only trips belonging to schedules
+in the provided set. Results are sorted by Schedule Number and Trip Sequence
+for chronological ordering.
+
+Args:
+    schedule_numbers (Set[str]): Set of schedule numbers to include.
+        Typically output from get_common_schedules().
+        Format: Set of strings (e.g., {'S-1', 'S-2', 'S-3'}).
+
+Returns:
+    pd.DataFrame: Filtered trip DataFrame containing only trips from
+        specified schedules.
+        Columns: All columns from Schedule Trip Master.
+        Rows: Filtered trips sorted by Schedule Number, then Trip Sequence.
+        Index: Reset to default (0, 1, 2, ...).
+
+Raises:
+    ValueError: If Schedule Trip Master data is not loaded.
+
+Example:
+    >>> preprocessor = ScheduleDataPreprocessor(...)
+    >>> preprocessor.load_data()
+    >>> 
+    >>> common_schedules = {'S-1', 'S-2', 'S-3'}
+    >>> filtered_trips = preprocessor.filter_trip_data(common_schedules)
+    >>> 
+    >>> print(f"Filtered {len(filtered_trips)} trips")
+    >>> print(f"Across {filtered_trips['Schedule Number'].nunique()} schedules")
+    >>> print(f"Schedule distribution:")
+    >>> print(filtered_trips['Schedule Number'].value_counts())</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">add_location_info</div>
+                                <div class="signature">def (self, trip_df)</div>
+                                <div class="docstring">Add latitude and longitude information for bus stops.
+
+Adds coordinate information to trips by merging with stop location data.
+Supports multiple coordinate formats:
+- 'Point' column format: "lat_lon" (e.g., "12.9716_77.5946")
+- Existing lat/lon columns: 'start_lat', 'start_lon', 'end_lat', 'end_lon'
+
+If coordinates are missing, attempts to fill from Route Master if available.
+
+Args:
+    trip_df (pd.DataFrame): Trip DataFrame to add coordinates to.
+        Required columns: 'Start Bus Stop ID', 'End Bus Stop ID'.
+        Optional columns: 'start_lat', 'start_lon', 'end_lat', 'end_lon'
+        (if present, function skips addition).
+
+Returns:
+    pd.DataFrame: DataFrame with location information added.
+        New columns (if not already present):
+        - 'start_lat': Start stop latitude (float)
+        - 'start_lon': Start stop longitude (float)
+        - 'end_lat': End stop latitude (float)
+        - 'end_lon': End stop longitude (float)
+        Missing coordinates remain as NaN.
+
+Note:
+    - If coordinates already exist, function returns input unchanged.
+    - Missing coordinates are logged as warnings.
+    - Uses Route Master as fallback if Stop Location Data doesn't have match.
+
+Example:
+    >>> preprocessor = ScheduleDataPreprocessor(
+    ...     ...,
+    ...     stop_location_data_path="path/to/Geofence Master.xlsx"
+    ... )
+    >>> preprocessor.load_data()
+    >>> 
+    >>> trip_df = preprocessor.filter_trip_data(...)
+    >>> trip_df_with_coords = preprocessor.add_location_info(trip_df)
+    >>> 
+    >>> print(f"Trips with start coords: {trip_df_with_coords['start_lat'].notna().sum()}")
+    >>> print(f"Trips with end coords: {trip_df_with_coords['end_lat'].notna().sum()}")</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">remove_schedules_with_missing_coords</div>
+                                <div class="signature">def (self, trip_df)</div>
+                                <div class="docstring">Remove schedules that have any missing coordinates.
+
+Identifies schedules where any trip has missing:
+- Start Bus Stop ID or End Bus Stop ID
+- Start coordinates (Start Lat, Start Lon, start_lat, start_lon)
+- End coordinates (End Lat, End Lon, end_lat, end_lon)
+
+Removes ALL trips from schedules with any missing coordinate data.
+This ensures data quality for downstream analysis.
+
+Args:
+    trip_df (pd.DataFrame): Trip DataFrame to clean.
+        Required columns: 'Schedule Number', 'Start Bus Stop ID', 'End Bus Stop ID'.
+        Optional columns: 'Start Lat', 'Start Lon', 'End Lat', 'End Lon',
+        'start_lat', 'start_lon', 'end_lat', 'end_lon'.
+
+Returns:
+    Tuple[pd.DataFrame, pd.DataFrame]: Tuple of (cleaned_df, removed_df).
+        cleaned_df: DataFrame with schedules containing complete coordinate data.
+        removed_df: DataFrame containing removed trips.
+        Empty DataFrame if no schedules removed.
+
+Example:
+    >>> preprocessor = ScheduleDataPreprocessor(...)
+    >>> trip_df = preprocessor.filter_trip_data(...)
+    >>> trip_df = preprocessor.add_location_info(trip_df)
+    >>> 
+    >>> cleaned_df, removed_df = preprocessor.remove_schedules_with_missing_coords(trip_df)
+    >>> 
+    >>> print(f"Kept {len(cleaned_df)} trips from {cleaned_df['Schedule Number'].nunique()} schedules")
+    >>> print(f"Removed {len(removed_df)} trips from {removed_df['Schedule Number'].nunique()} schedules")</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">prepare_time_data</div>
+                                <div class="signature">def (self, trip_df)</div>
+                                <div class="docstring">Prepare time-related data for optimization and analysis.
+
+Performs the following time data preparation:
+1. Converts Start Time and End Time to datetime format
+2. Calculates Trip Duration in minutes
+3. Handles overnight trips (negative durations)
+4. Creates unique Trip ID for each trip
+
+Args:
+    trip_df (pd.DataFrame): Trip DataFrame to prepare.
+        Required columns: 'Schedule Number', 'Trip Sequence', 'Route Number',
+        'Direction', 'Start Time', 'End Time'.
+
+Returns:
+    pd.DataFrame: DataFrame with prepared time data.
+        New columns:
+        - 'Start Time': datetime (converted from original format)
+        - 'End Time': datetime (converted from original format)
+        - 'Trip Duration (min)': float (duration in minutes)
+        - 'Trip ID': str (format: "ScheduleNumber_TripSequence_RouteNumber_Direction")
+        Overnight trips: Duration adjusted by adding 1440 minutes (24 hours).
+
+Example:
+    >>> preprocessor = ScheduleDataPreprocessor(...)
+    >>> trip_df = preprocessor.filter_trip_data(...)
+    >>> 
+    >>> trip_df = preprocessor.prepare_time_data(trip_df)
+    >>> 
+    >>> print(f"Average trip duration: {trip_df['Trip Duration (min)'].mean():.1f} minutes")
+    >>> print(f"Trip IDs sample: {trip_df['Trip ID'].head(5).tolist()}")</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">filter_by_route_number</div>
+                                <div class="signature">def (self, trip_df, route_prefix)</div>
+                                <div class="docstring">Filter trips where Route Number starts with the given prefix.
+
+Filters trips to include only those where Route Number begins with
+the specified prefix. Useful for focusing analysis on specific routes
+(e.g., all K-2 variants: K-2, K-2A, K-21, K-2 Exp, etc.).
+
+Args:
+    trip_df (pd.DataFrame): Trip DataFrame to filter.
+        Required columns: 'Route Number'.
+    
+    route_prefix (str): Route prefix to filter by.
+        Examples: 'K-2', '221', 'HSS'.
+        Matching is case-sensitive and checks if Route Number starts with prefix.
+        Empty strings match all routes.
+
+Returns:
+    pd.DataFrame: Filtered DataFrame containing only trips where
+        Route Number starts with route_prefix.
+        Columns: All columns from input DataFrame.
+        Rows: Filtered subset matching route prefix.
+
+Example:
+    >>> preprocessor = ScheduleDataPreprocessor(...)
+    >>> trip_df = preprocessor.filter_trip_data(...)
+    >>> 
+    >>> k2_trips = preprocessor.filter_by_route_number(trip_df, route_prefix="K-2")
+    >>> 
+    >>> print(f"K-2 trips: {len(k2_trips)}")
+    >>> print(f"K-2 route variants: {k2_trips['Route Number'].unique()}")
+    >>> # Output might include: ['K-2', 'K-2A', 'K-21', 'K-2 Exp', ...]</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">add_depot_schedule_info</div>
+                                <div class="signature">def (self, trip_df)</div>
+                                <div class="docstring">Add depot and schedule type information to trip data.
+
+Adds depot and schedule type information to trip data by merging with Active Form IV data.
+
+Args:
+    trip_df (pd.DataFrame): Trip DataFrame to add depot and schedule type information to.
+    filtered_form4 (pd.DataFrame): Filtered Form IV DataFrame to add depot and schedule type information from.
+
+Returns:
+    pd.DataFrame: Trip DataFrame with depot and schedule type information added.
+        New columns:
+        - 'Depot Identifier': Depot name (str, e.g., 'Depot-08')
+        - 'Schedule Type Identifier': Schedule type (str, e.g., 'Day Out')
+        Merged on 'Schedule Number' (left join).
+        Missing values: NaN if schedule not found in Form IV.
+
+Raises:
+    ValueError: If filtered Form IV DataFrame is not provided.
+
+Example:
+    >>> preprocessor = ScheduleDataPreprocessor(...)
+    >>> trip_df = preprocessor.filter_trip_data(...)
+    >>> filtered_form4 = preprocessor.filter_by_depot_and_schedule_type(...)
+    >>> trip_df = preprocessor.add_depot_schedule_info(trip_df, filtered_form4)
+    >>> 
+    >>> print(f"Depot distribution:")
+    >>> print(trip_df['Depot Identifier'].value_counts())
+    >>> print(f"Schedule type distribution:")
+    >>> print(trip_df['Schedule Type Identifier'].value_counts())</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">process_complete</div>
+                                <div class="signature">def (self, depot_list, schedule_types, route_prefix, remove_missing_coords)</div>
+                                <div class="docstring">Run the complete data processing pipeline.
+
+Executes all preprocessing steps in sequence:
+1. Load data from all configured sources
+2. Clean Active Form IV and Schedule Trip Master
+3. Filter by depot and schedule types
+4. Find common schedules between datasets
+5. Filter trip data to common schedules
+6. Add depot identifier
+7. Add location information (lat/lon)
+8. Remove schedules with missing coordinates (if requested)
+9. Prepare time data
+10. Filter by route prefix (if specified)
+
+Args:
+    depot_list (List[str]): List of depot names to filter by.
+        Examples: ['Depot-08', 'Depot-17', 'Depot-26'].
+        Format: 'Depot-XX' where XX is zero-padded depot number.
+    
+    schedule_types (List[str]): List of schedule types to filter by.
+        Examples: ['General Shift', 'Day Out', 'Night Out'].
+        Common types: 'General Shift', 'Day Out', 'Night Out',
+        'Late General Shift', 'Night Service'.
+    
+    route_prefix (Optional[str]): Optional route prefix to filter by.
+        Default: None (no route filtering).
+        Examples: 'K-2', '221', 'HSS'.
+        If provided, only trips with Route Number starting with prefix are included.
+    
+    remove_missing_coords (bool): Whether to remove schedules with missing coordinates.
+        Default: True.
+        If True, schedules with any missing coordinate data are removed.
+        If False, schedules with missing coordinates are kept (may cause issues downstream).
+
+Returns:
+    pd.DataFrame: Fully processed trip DataFrame ready for analysis.
+        Columns include:
+        - 'Schedule Number', 'Trip Sequence', 'Route Number', 'Direction'
+        - 'Start Time', 'End Time' (datetime)
+        - 'Start Bus Stop ID', 'End Bus Stop ID'
+        - 'start_lat', 'start_lon', 'end_lat', 'end_lon' (coordinates)
+        - 'Trip Duration (min)' (float)
+        - 'Trip ID' (str)
+        - 'Depot Identifier' (str)
+        Sorted by Schedule Number and Trip Sequence.
+
+Raises:
+    ValueError: If required data files are not loaded.
+    FileNotFoundError: If data files are not found.
+
+Example:
+    >>> preprocessor = ScheduleDataPreprocessor(
+    ...     active_form4_path="Data/BMTC/Active Form IV (3).xlsx",
+    ...     gtfs_routes_path="Data/GTFS/routes.txt",
+    ...     gtfs_trips_path="Data/GTFS/trips.txt",
+    ...     gtfs_stop_times_path="Data/GTFS/stop_times.txt",
+    ...     gtfs_stops_path="Data/GTFS/stops.txt"
+    ... )
+    >>> 
+    >>> processed_data = preprocessor.process_complete(
+    ...     depot_list=["Depot-08", "Depot-17", "Depot-26"],
+    ...     schedule_types=["Day Out"],
+    ...     route_prefix="K-2",
+    ...     remove_missing_coords=True
+    ... )
+    >>> 
+    >>> print(f"Processed {len(processed_data)} trips")
+    >>> print(f"Across {processed_data['Schedule Number'].nunique()} schedules")
+    >>> print(f"From {processed_data['Depot Identifier'].nunique()} depots")
+    >>> 
+    >>> # Save processed data
+    >>> processed_data.to_csv("processed_schedules.csv", index=False)</div>
+                            </div>
+                            </div></div>
+                    <div class="function-section">
+                        <div class="function-name">def infer_direction</div>
+                        <div class="signature">def (row)</div>
+                        
+                    </div>
+                    </div>
+
+        <div class="module-section" id="module-data_integration_pipeline">
+            <h2 class="module-title">data_integration_pipeline</h2>
+        
+                <div class="docstring">
+                    <strong>Module Description:</strong><br>
+                    Data Integration Pipeline for Schedule and Trip Data.
+
+This module provides functionality for:
+- Integrating schedule data with actual trip data
+- Combining actual trip durations with schedule data
+- Creating unified datasets for analysis
+- Schedule classification by route dedication
+- Route tagging (full vs cut routes)
+
+Note: Schedule trip master is generated from GTFS files.
+
+Example:
+    >>> from data_integration_pipeline import ScheduleTripIntegrator
+    >>> 
+    >>> integrator = ScheduleTripIntegrator(
+    ...     schedule_trip_master=processed_schedule_data,
+    ...     actual_trips_path="path/to/actual_trips.csv"
+    ... )
+    >>> 
+    >>> integrator.load_actual_trips()
+    >>> integrated_data = integrator.integrate_with_actual_trips(
+    ...     on_columns=['Schedule Number', 'Trip Sequence'],
+    ...     merge_strategy='left'
+    ... )
+                </div>
+                
+                    <div class="class-section">
+                        <div class="class-name">class ScheduleTripIntegrator</div>
+                    
+                        <div class="docstring">Integrates schedule data with actual trip data and performs schedule classification.
+
+This class handles integration of schedule trip master data with:
+- Actual trip data (with real durations, speeds, etc.)
+- Provides classification and tagging capabilities
+- Schedule trip master is generated from GTFS files
+
+Attributes:
+    schedule_trip_master (pd.DataFrame): Schedule trip master data (generated from GTFS)
+    actual_trips (pd.DataFrame): Actual trips data after loading
+    integrated_data (pd.DataFrame): Result of integration operations
+
+Example:
+    >>> integrator = ScheduleTripIntegrator(
+    ...     schedule_trip_master=processed_data,
+    ...     actual_trips_path="Data/Latest_speeds/Trip_Master_Schedule_With_GraphDurations.csv"
+    ... )
+    >>> 
+    >>> integrator.load_actual_trips()
+    >>> integrated = integrator.integrate_with_actual_trips()
+    >>> 
+    >>> # Validate integration
+    >>> is_valid, issues = integrator.validate_integration()
+    >>> print(f"Integration valid: {is_valid}")</div>
+                        <div class="method-list"><strong>Methods:</strong>
+                            <div class="method-item">
+                                <div class="function-name">__init__</div>
+                                <div class="signature">def (self, schedule_trip_master, actual_trips_path)</div>
+                                <div class="docstring">Initialize the Schedule Trip Integrator.
+
+Args:
+    schedule_trip_master (pd.DataFrame): DataFrame containing schedule trip master data.
+        Required columns: 'Schedule Number', 'Trip Sequence', 'Route Number',
+        'Start Time', 'End Time', 'Start Bus Stop ID', 'End Bus Stop ID'.
+        Typically output from ScheduleDataPreprocessor.process_complete().
+        This data is generated from GTFS files.
+    
+    actual_trips_path (Optional[str]): Path to actual trips CSV file.
+        Default: None.
+        Format: CSV file with actual trip data including durations, speeds, etc.
+        Required columns: 'Schedule Number', 'Trip Sequence' (for merging).
+        Used to enrich schedule data with actual performance metrics.
+
+Returns:
+    None
+
+Example:
+    >>> integrator = ScheduleTripIntegrator(
+    ...     schedule_trip_master=processed_data,
+    ...     actual_trips_path="Data/actual_trips.csv"
+    ... )</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">load_actual_trips</div>
+                                <div class="signature">def (self)</div>
+                                <div class="docstring">Load actual trips data from CSV file.
+
+Loads actual trip data from the configured path. This data typically contains
+real trip durations, speeds, distances, and other performance metrics that
+can be merged with schedule data.
+
+Args:
+    None
+
+Returns:
+    None
+
+Raises:
+    FileNotFoundError: If actual_trips_path is provided but file not found.
+    Exception: If CSV reading fails.
+
+Side Effects:
+    Sets self.actual_trips to loaded DataFrame.
+    Logs warning if no path provided.
+
+Example:
+    >>> integrator = ScheduleTripIntegrator(
+    ...     schedule_trip_master=processed_data,
+    ...     actual_trips_path="Data/actual_trips.csv"
+    ... )
+    >>> integrator.load_actual_trips()
+    >>> print(f"Loaded {len(integrator.actual_trips)} actual trips")</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">integrate_with_actual_trips</div>
+                                <div class="signature">def (self, on_columns, merge_strategy)</div>
+                                <div class="docstring">Integrate schedule data with actual trip data.
+
+Merges schedule trip master with actual trips data using specified columns.
+Supports different merge strategies (left, right, inner, outer).
+Automatically handles missing columns and uses available common columns.
+
+Args:
+    on_columns (Optional[List[str]]): List of columns to merge on.
+        Default: ['Schedule Number', 'Trip Sequence'].
+        Both DataFrames must contain these columns for successful merge.
+        If columns missing, function attempts to use available common columns.
+    
+    merge_strategy (str): Merge strategy to use.
+        Default: 'left'.
+        Options:
+        - 'left': Keep all rows from schedule_trip_master
+        - 'right': Keep all rows from actual_trips
+        - 'inner': Keep only matching rows
+        - 'outer': Keep all rows from both DataFrames
+
+Returns:
+    pd.DataFrame: Integrated DataFrame containing merged data.
+        Columns: All columns from both DataFrames.
+        Column suffixes: '_schedule' for schedule columns, '_actual' for actual columns
+        (when duplicate column names exist).
+        Rows: Determined by merge_strategy.
+
+Raises:
+    ValueError: If actual trips data not loaded.
+    ValueError: If no common columns found for merging.
+
+Note:
+    - Missing columns are logged as warnings
+    - If on_columns not available, function uses available common columns
+    - Duplicate column names get suffixes '_schedule' and '_actual'
+
+Example:
+    >>> integrator = ScheduleTripIntegrator(
+    ...     schedule_trip_master=processed_data,
+    ...     actual_trips_path="Data/actual_trips.csv"
+    ... )
+    >>> integrator.load_actual_trips()
+    >>> 
+    >>> integrated = integrator.integrate_with_actual_trips(
+    ...     on_columns=['Schedule Number', 'Trip Sequence'],
+    ...     merge_strategy='left'
+    ... )
+    >>> 
+    >>> print(f"Integrated {len(integrated)} records")
+    >>> print(f"Columns: {integrated.columns.tolist()}")
+    >>> 
+    >>> # Access merged columns
+    >>> if 'duration_schedule' in integrated.columns:
+    ...     print("Schedule duration available")
+    >>> if 'duration_actual' in integrated.columns:
+    ...     print("Actual duration available")</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">add_depot_schedule_info</div>
+                                <div class="signature">def (self, form4_df)</div>
+                                <div class="docstring">Add depot and schedule type information from Form IV data.
+
+Merges depot and schedule type information from Active Form IV with
+schedule trip master data. This enriches trip data with depot assignment
+and schedule type classification.
+
+Args:
+    form4_df (pd.DataFrame): Form IV DataFrame.
+        Required columns: 'Schedule No', 'Depot', 'Schedule Type'.
+        Typically output from Active Form IV filtering.
+
+Returns:
+    pd.DataFrame: DataFrame with depot and schedule type added.
+        New columns:
+        - 'Depot': Depot name (str, e.g., 'Depot-08')
+        - 'Schedule Type': Schedule type (str, e.g., 'Day Out')
+        Merged on 'Schedule Number' (left join).
+        Missing values: NaN if schedule not found in Form IV.
+
+Raises:
+    ValueError: If schedule trip master not available.
+
+Example:
+    >>> integrator = ScheduleTripIntegrator(schedule_trip_master=trip_data)
+    >>> form4_df = preprocessor.filter_by_depot_and_schedule_type(...)
+    >>> 
+    >>> enriched = integrator.add_depot_schedule_info(form4_df)
+    >>> print(f"Added depot info to {enriched['Depot'].notna().sum()} trips")
+    >>> print(f"Depot distribution:")
+    >>> print(enriched['Depot'].value_counts())</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">classify_schedules_by_dedication</div>
+                                <div class="signature">def (self, trip_df, route_prefix, depot_keywords)</div>
+                                <div class="docstring">        Classify schedules into dedicated and non-dedicated based on route prefix.
+        
+        A schedule is classified as:
+        - Dedicated: All routes served by the schedule start with route_prefix
+        - Non-Dedicated: Schedule serves routes starting with route_prefix AND other routes
+        - Unexpected: Schedule doesn't serve any routes starting with route_prefix
+        
+        Depot pullout/pullin trips can be excluded from classification using depot_keywords.
+        
+        Args:
+            trip_df (pd.DataFrame): Trip DataFrame to classify.
+                Required columns: 'Schedule Number', 'Route Number'.
+                Optional columns: 'Depot Identifier', 'Start Bus Stop ID', 'End Bus Stop ID'.
+            
+            route_prefix (str): Route prefix to classify by.
+                Examples: 'K-2', '221', 'HSS'.
+                Classification checks if routes served start with this prefix.
+            
+            depot_keywords (Optional[List[str]]): List of depot keywords to exclude from classification.
+                Default: None.
+                Examples: ['D8', 'F8'] for Depot-08.
+                If depot_keywords provided AND 'Depot Identifier' in trip_df:
+                - Depot trips matching keywords are excluded from route analysis
+                - Helps focus on revenue trips vs depot operations
+                Pattern matching: Checks Route Number, Start Bus Stop ID, End Bus Stop ID
+        
+        Returns:
+            Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]: Tuple of:
+                dedicated_df: DataFrame with trips from dedicated schedules.
+                    Contains only schedules where ALL routes served start with route_prefix.
+                
+                non_dedicated_df: DataFrame with trips from non-dedicated schedules.
+                    Contains schedules serving route_prefix routes AND other routes.
+                
+                summary_df: DataFrame with classification summary.
+                    Columns:
+                    - 'Schedule Number': Schedule identifier
+                    - 'Depot': Depot name (or 'Unknown')
+                    - 'Routes Served': Comma-separated list of routes served
+                    - 'Classification': 'Dedicated', 'Non-Dedicated', or 'Unexpected'
+        
+        Example:
+            >>> integrator = ScheduleTripIntegrator(schedule_trip_master=trip_data)
+            >>> 
+            >>> dedicated, non_dedicated, summary = integrator.classify_schedules_by_dedication(
+            ...     trip_df=processed_data,
+            ...     route_prefix="K-2",
+            ...     depot_keywords=None
+            ... )
+            >>> 
+            >>> print(f"Dedicated schedules: {len(dedicated)}")
+            >>> print(f"Non-dedicated schedules: {len(non_dedicated)}")
+            >>> print("
+Classification Summary:")
+            >>> print(summary.head(10))
+            >>> 
+            >>> # Filter by depot
+            >>> depot_keywords = ['D8']  # For Depot-08
+            >>> dedicated_depot, non_dedicated_depot, summary_depot = integrator.classify_schedules_by_dedication(
+            ...     trip_df=processed_data,
+            ...     route_prefix="K-2",
+            ...     depot_keywords=depot_keywords
+            ... )
+        </div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">tag_full_or_cut_routes</div>
+                                <div class="signature">def (self, trip_df, route_prefix)</div>
+                                <div class="docstring">Tag routes as Full-Route or Cut-Route based on route prefix.
+
+Classifies routes into:
+- Full-Route: Route exactly matches route_prefix (e.g., 'K-2')
+- Cut-Route: Route starts with route_prefix but has additional characters (e.g., 'K-2A', 'K-2 Exp')
+- Other: Route doesn't start with route_prefix
+
+Args:
+    trip_df (pd.DataFrame): Trip DataFrame to tag.
+        Required columns: 'Route Number'.
+    
+    route_prefix (str): Route prefix to classify by.
+        Examples: 'K-2', '221', 'HSS'.
+        Matching is case-sensitive.
+
+Returns:
+    pd.DataFrame: DataFrame with 'Route Type' column added.
+        New column:
+        - 'Route Type': str, values: 'Full-Route', 'Cut-Route', or 'Other'
+        Classification logic:
+        - 'Full-Route': Route Number == route_prefix
+        - 'Cut-Route': Route Number starts with route_prefix but != route_prefix
+        - 'Other': Route Number doesn't start with route_prefix
+
+Example:
+    >>> integrator = ScheduleTripIntegrator(schedule_trip_master=trip_data)
+    >>> 
+    >>> tagged = integrator.tag_full_or_cut_routes(trip_data, route_prefix="K-2")
+    >>> 
+    >>> print("Route Type Distribution:")
+    >>> print(tagged['Route Type'].value_counts())
+    >>> 
+    >>> full_routes = tagged[tagged['Route Type'] == 'Full-Route']
+    >>> cut_routes = tagged[tagged['Route Type'] == 'Cut-Route']
+    >>> 
+    >>> print(f"Full routes: {len(full_routes)}")
+    >>> print(f"Cut routes: {len(cut_routes)}")</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">get_route_schedules</div>
+                                <div class="signature">def (self, trip_df, route_id)</div>
+                                <div class="docstring">Get all schedules serving a specific route.
+
+Filters trip data to include all schedules that serve trips on routes
+starting with the given route_id. Includes ALL trips from those schedules,
+not just trips on the specified route.
+
+Args:
+    trip_df (pd.DataFrame): Trip DataFrame to filter.
+        Required columns: 'Schedule Number', 'Route Number'.
+    
+    route_id (str): Route ID to filter by.
+        Examples: 'K-2', '221', 'HSS'.
+        Matching checks if Route Number starts with route_id (with variations:
+        route_id, route_id_, route_id ).
+
+Returns:
+    pd.DataFrame: Filtered DataFrame containing all trips from schedules
+        that serve the specified route.
+        Columns: All columns from input DataFrame.
+        Rows: All trips from schedules serving route_id (including trips on other routes).
+        Logic: If a schedule has ANY trip on route_id, ALL trips from that schedule are included.
+
+Example:
+    >>> integrator = ScheduleTripIntegrator(schedule_trip_master=trip_data)
+    >>> 
+    >>> k2_schedules = integrator.get_route_schedules(trip_data, route_id='K-2')
+    >>> 
+    >>> print(f"Found {k2_schedules['Schedule Number'].nunique()} schedules serving K-2")
+    >>> print(f"Total trips: {len(k2_schedules)}")
+    >>> print(f"Routes served: {k2_schedules['Route Number'].unique()}")
+    >>> # May include K-2, K-2A, and other routes if schedules serve multiple routes</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">validate_integration</div>
+                                <div class="signature">def (self)</div>
+                                <div class="docstring">Validate integrated data for common data quality issues.
+
+Performs comprehensive validation checks:
+1. Duplicate schedule-trip combinations
+2. Missing critical columns
+3. Data consistency (end time before start time)
+
+Args:
+    None
+
+Returns:
+    Tuple[bool, List[str]]: Tuple of (is_valid, list_of_issues).
+        is_valid (bool): True if no issues found, False otherwise.
+        list_of_issues (List[str]): List of issue descriptions.
+            Empty list if validation passes.
+            Examples:
+            - "5 duplicate schedule-trip combinations found"
+            - "Missing critical columns: ['Schedule Number']"
+            - "10 trips have end time before start time"
+
+Note:
+    - Validation logs warnings for each issue found
+    - Returns True only if all checks pass
+    - Checks are performed on self.integrated_data
+
+Example:
+    >>> integrator = ScheduleTripIntegrator(...)
+    >>> integrator.integrate_with_actual_trips()
+    >>> 
+    >>> is_valid, issues = integrator.validate_integration()
+    >>> 
+    >>> if is_valid:
+    ...     print("Integration validation passed!")
+    ... else:
+    ...     print(f"Found {len(issues)} issues:")
+    ...     for issue in issues:
+    ...         print(f"  - {issue}")</div>
+                            </div>
+                            </div></div>
+                    <div class="function-section">
+                        <div class="function-name">def classify</div>
+                        <div class="signature">def (route)</div>
+                        
+                    </div>
+                    </div>
+
+        <div class="module-section" id="module-data_analytics_pipeline">
+            <h2 class="module-title">data_analytics_pipeline</h2>
+        
+                <div class="docstring">
+                    <strong>Module Description:</strong><br>
+                    Data Analytics Pipeline for Schedule and Trip Data.
+
+This module provides comprehensive analytics capabilities:
+- Utilization and Idleness Analysis
+- Distance Analysis (Trip, Deadhead, Depot, Interlining)
+- Route Analysis and Frequency
+- Schedule Classification with thresholds
+- Multi-depot Analysis
+- Visualization (Gantt charts, plots)
+                </div>
+                
+                    <div class="class-section">
+                        <div class="class-name">class UtilizationAnalyzer</div>
+                    
+                        <div class="docstring">Analyzer for vehicle utilization and idleness across schedules.</div>
+                        <div class="method-list"><strong>Methods:</strong>
+                            <div class="method-item">
+                                <div class="function-name">__init__</div>
+                                <div class="signature">def (self, trip_data)</div>
+                                <div class="docstring">Initialize Utilization Analyzer.
+
+Args:
+    trip_data: DataFrame with trip data including Schedule Number, Start Time, End Time</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">compute_utilization_per_schedule</div>
+                                <div class="signature">def (self)</div>
+                                <div class="docstring">Compute vehicle utilization and idleness rate for each schedule.
+
+Returns:
+    Tuple of (utilization_df, idleness_df)</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">get_summary_statistics</div>
+                                <div class="signature">def (self)</div>
+                                <div class="docstring">Get summary statistics for utilization and idleness.
+
+Returns:
+    Dictionary with summary statistics</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">compute_hourly_utilization</div>
+                                <div class="signature">def (self)</div>
+                                <div class="docstring">Compute hourly vehicle utilization.
+
+Returns:
+    DataFrame with hourly utilization counts</div>
+                            </div>
+                            </div></div>
+                    <div class="class-section">
+                        <div class="class-name">class DistanceAnalyzer</div>
+                    
+                        <div class="docstring">Analyzer for distance calculations including trip, deadhead, depot, and interlining distances.</div>
+                        <div class="method-list"><strong>Methods:</strong>
+                            <div class="method-item">
+                                <div class="function-name">__init__</div>
+                                <div class="signature">def (self, trip_data, depot_coordinates)</div>
+                                <div class="docstring">Initialize Distance Analyzer.
+
+Args:
+    trip_data: DataFrame with trip data including coordinates
+    depot_coordinates: Optional tuple of (depot_lat, depot_lon)</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">haversine</div>
+                                <div class="signature">def (lat1, lon1, lat2, lon2, R)</div>
+                                <div class="docstring">Calculate great-circle distance using Haversine formula.
+
+Args:
+    lat1, lon1, lat2, lon2: Coordinates in decimal degrees
+    R: Earth's radius in km
+
+Returns:
+    Distance in kilometers</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">haversine_vectorized</div>
+                                <div class="signature">def (lat1, lon1, lat2, lon2, R)</div>
+                                <div class="docstring">Vectorized Haversine distance calculation.
+
+Args:
+    lat1, lon1, lat2, lon2: Coordinate arrays
+    R: Earth's radius in km
+
+Returns:
+    Distance array in kilometers</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">compute_trip_distances</div>
+                                <div class="signature">def (self)</div>
+                                <div class="docstring">Compute trip distances for all trips.
+
+Returns:
+    DataFrame with trip distances added</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">compute_depot_distances</div>
+                                <div class="signature">def (self)</div>
+                                <div class="docstring">Compute depot pull-out and pull-in distances.
+
+Returns:
+    DataFrame with depot distances added</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">compute_interlining_distances</div>
+                                <div class="signature">def (self)</div>
+                                <div class="docstring">Compute interlining distances between consecutive trips in schedules.
+
+Returns:
+    Dictionary mapping schedule numbers to interlining distances</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">compute_schedule_distance_summary</div>
+                                <div class="signature">def (self)</div>
+                                <div class="docstring">Compute comprehensive distance summary for each schedule.
+
+Returns:
+    DataFrame with distance metrics per schedule</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">build_distance_matrix</div>
+                                <div class="signature">def (self)</div>
+                                <div class="docstring">Build distance matrix between all unique stops.
+
+Returns:
+    Dictionary mapping stop IDs to dictionaries of distances to other stops.
+    Format: {stop_id: {stop_id: distance_km}}</div>
+                            </div>
+                            </div></div>
+                    <div class="class-section">
+                        <div class="class-name">class RouteAnalyzer</div>
+                    
+                        <div class="docstring">Analyzer for route-level analysis including frequency and timetable generation.</div>
+                        <div class="method-list"><strong>Methods:</strong>
+                            <div class="method-item">
+                                <div class="function-name">__init__</div>
+                                <div class="signature">def (self, trip_data)</div>
+                                <div class="docstring">Initialize Route Analyzer.
+
+Args:
+    trip_data: DataFrame with trip data</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">compute_route_frequency</div>
+                                <div class="signature">def (self, route_prefix)</div>
+                                <div class="docstring">Compute frequency analysis for routes.
+
+Args:
+    route_prefix: Optional route prefix to filter by
+
+Returns:
+    DataFrame with frequency statistics</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">generate_timetable</div>
+                                <div class="signature">def (self, route_prefix)</div>
+                                <div class="docstring">Generate timetable structure for routes.
+
+Args:
+    route_prefix: Optional route prefix to filter by
+
+Returns:
+    DataFrame with timetable structure</div>
+                            </div>
+                            </div></div>
+                    <div class="class-section">
+                        <div class="class-name">class ScheduleClassifier</div>
+                    
+                        <div class="docstring">Classifier for schedules based on route dedication with threshold support.</div>
+                        <div class="method-list"><strong>Methods:</strong>
+                            <div class="method-item">
+                                <div class="function-name">__init__</div>
+                                <div class="signature">def (self, trip_data)</div>
+                                <div class="docstring">Initialize Schedule Classifier.
+
+Args:
+    trip_data: DataFrame with trip data</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">classify_by_dedication</div>
+                                <div class="signature">def (self, route_prefix, threshold, depot_keywords)</div>
+                                <div class="docstring">Classify schedules by dedication to a route prefix.
+
+Args:
+    route_prefix: Route prefix to classify by
+    threshold: Minimum percentage of target routes to be considered dedicated (default: 0.75)
+    depot_keywords: Optional list of depot keywords to exclude
+
+Returns:
+    Tuple of (dedicated_df, non_dedicated_df, summary_df)</div>
+                            </div>
+                            </div></div>
+                    <div class="class-section">
+                        <div class="class-name">class VisualizationEngine</div>
+                    
+                        <div class="docstring">Visualization engine for generating charts and plots.</div>
+                        <div class="method-list"><strong>Methods:</strong>
+                            <div class="method-item">
+                                <div class="function-name">__init__</div>
+                                <div class="signature">def (self, trip_data)</div>
+                                <div class="docstring">Initialize Visualization Engine.
+
+Args:
+    trip_data: DataFrame with trip data</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">plot_gantt_chart</div>
+                                <div class="signature">def (self, output_file, color_by, height, time_format)</div>
+                                <div class="docstring">Generate an interactive Gantt chart of schedule trips using Plotly.
+
+Args:
+    output_file (str, optional): Path to save the chart as an HTML file. 
+                                    If None, the chart is shown interactively.
+    color_by (str, optional): Column to use for coloring bars. 
+                                Default is 'Schedule Number'.
+    height (int, optional): Chart height in pixels. If None, auto-calculated.
+    time_format (str, optional): Expected datetime format for Start/End Time.
+
+Raises:
+    ValueError: If required columns are missing.</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">plot_utilization_charts</div>
+                                <div class="signature">def (self, utilization_df, output_dir)</div>
+                                <div class="docstring">Plot utilization analysis charts.
+
+Args:
+    utilization_df: DataFrame with utilization data
+    output_dir: Optional directory to save plots</div>
+                            </div>
+                            </div></div>
+                    <div class="class-section">
+                        <div class="class-name">class MultiDepotAnalyzer</div>
+                    
+                        <div class="docstring">Analyzer for multi-depot analysis.</div>
+                        <div class="method-list"><strong>Methods:</strong>
+                            <div class="method-item">
+                                <div class="function-name">__init__</div>
+                                <div class="signature">def (self, trip_data)</div>
+                                <div class="docstring">Initialize Multi-Depot Analyzer.
+
+Args:
+    trip_data: DataFrame with trip data including depot information</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">compute_depot_summary</div>
+                                <div class="signature">def (self)</div>
+                                <div class="docstring">Compute summary statistics for each depot.
+
+Returns:
+    DataFrame with depot summary</div>
+                            </div>
+                            </div></div>
+                    <div class="class-section">
+                        <div class="class-name">class DataAnalyticsPipeline</div>
+                    
+                        <div class="docstring">Main data analytics pipeline combining all analytics capabilities.</div>
+                        <div class="method-list"><strong>Methods:</strong>
+                            <div class="method-item">
+                                <div class="function-name">__init__</div>
+                                <div class="signature">def (self, trip_data, depot_coordinates)</div>
+                                <div class="docstring">Initialize Data Analytics Pipeline.
+
+Args:
+    trip_data: DataFrame with trip data
+    depot_coordinates: Optional dictionary mapping depot names to (lat, lon) tuples</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">run_complete_analysis</div>
+                                <div class="signature">def (self, route_prefix, classification_threshold, generate_plots, output_dir)</div>
+                                <div class="docstring">Run complete analytics pipeline.
+
+Args:
+    route_prefix: Optional route prefix for filtering
+    classification_threshold: Threshold for schedule classification
+    generate_plots: Whether to generate visualizations
+    output_dir: Optional directory for saving outputs
+
+Returns:
+    Dictionary with all analysis results
+
+Example:
+    >>> pipeline = DataAnalyticsPipeline(trip_data)
+    >>> results = pipeline.run_complete_analysis(
+    ...     route_prefix="K-2",
+    ...     classification_threshold=0.75,
+    ...     generate_plots=True,
+    ...     output_dir="outputs"
+    ... )
+    >>> print(results)</div>
+                            </div>
+                            </div></div></div>
+
+        <div class="module-section" id="module-main_data_pipeline">
+            <h2 class="module-title">main_data_pipeline</h2>
+        
+                <div class="docstring">
+                    <strong>Module Description:</strong><br>
+                    Main Data Pipeline for Schedule and Trip Data.
+
+This module provides a unified interface for:
+- Complete data preprocessing pipeline
+- Complete data integration pipeline
+- End-to-end data processing workflow
+                </div>
+                
+                    <div class="class-section">
+                        <div class="class-name">class ScheduleTripDataPipeline</div>
+                    
+                        <div class="docstring">Complete pipeline for preprocessing and integrating schedule and trip data.</div>
+                        <div class="method-list"><strong>Methods:</strong>
+                            <div class="method-item">
+                                <div class="function-name">__init__</div>
+                                <div class="signature">def (self, active_form4_path, gtfs_routes_path, gtfs_trips_path, gtfs_stop_times_path, gtfs_stops_path, actual_trips_path)</div>
+                                <div class="docstring">Initialize the complete data pipeline.
+
+Args:
+    active_form4_path: Path to Active Form IV Excel file
+    gtfs_routes_path: Path to GTFS routes.txt file
+    gtfs_trips_path: Path to GTFS trips.txt file
+    gtfs_stop_times_path: Path to GTFS stop_times.txt file
+    gtfs_stops_path: Path to GTFS stops.txt file
+    actual_trips_path: Path to actual trips CSV file (optional)</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">preprocess_schedule_data</div>
+                                <div class="signature">def (self, depot_list, schedule_types, route_prefix, remove_missing_coords)</div>
+                                <div class="docstring">Preprocess schedule data.
+
+Args:
+    depot_list: List of depot names
+    schedule_types: List of schedule types
+    route_prefix: Optional route prefix to filter by
+    remove_missing_coords: Whether to remove schedules with missing coordinates
+
+Returns:
+    Processed schedule DataFrame</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">integrate_with_actual_trips</div>
+                                <div class="signature">def (self, merge_on, merge_strategy)</div>
+                                <div class="docstring">Integrate processed schedule data with actual trip data.
+
+Args:
+    merge_on: List of columns to merge on (default: ['Schedule Number', 'Trip Sequence'])
+    merge_strategy: Merge strategy ('left', 'right', 'inner', 'outer')
+
+Returns:
+    Integrated DataFrame</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">create_updated_schedule_master</div>
+                                <div class="signature">def (self)</div>
+                                <div class="docstring">Schedule trip master is already generated from GTFS, so this returns the processed data.
+
+Returns:
+    Processed schedule trip master DataFrame (from GTFS)</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">classify_schedules</div>
+                                <div class="signature">def (self, route_prefix, depot_keywords)</div>
+                                <div class="docstring">Classify schedules by dedication to a route.
+
+Args:
+    route_prefix: Route prefix to classify by
+    depot_keywords: Optional list of depot keywords to exclude
+
+Returns:
+    Tuple of (dedicated_df, non_dedicated_df, summary_df)</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">run_complete_pipeline</div>
+                                <div class="signature">def (self, depot_list, schedule_types, route_prefix, remove_missing_coords, integrate_actual_trips, merge_on, merge_strategy)</div>
+                                <div class="docstring">Run the complete preprocessing and integration pipeline.
+
+Args:
+    depot_list: List of depot names
+    schedule_types: List of schedule types
+    route_prefix: Optional route prefix to filter by
+    remove_missing_coords: Whether to remove schedules with missing coordinates
+    integrate_actual_trips: Whether to integrate with actual trips data
+    merge_on: List of columns to merge on for integration
+    merge_strategy: Merge strategy for integration
+
+Returns:
+    Final processed and integrated DataFrame</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">run_analytics</div>
+                                <div class="signature">def (self, route_prefix, classification_threshold, depot_coordinates, generate_plots, output_dir)</div>
+                                <div class="docstring">Run analytics on processed data.
+
+Args:
+    route_prefix: Optional route prefix for filtering
+    classification_threshold: Threshold for schedule classification
+    depot_coordinates: Optional dictionary mapping depot names to (lat, lon) tuples
+    generate_plots: Whether to generate visualizations
+    output_dir: Optional directory for saving outputs
+
+Returns:
+    Dictionary with analytics results</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">get_utilization_analysis</div>
+                                <div class="signature">def (self)</div>
+                                <div class="docstring">Get utilization analysis results.
+
+Returns:
+    Dictionary with utilization analysis</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">get_distance_analysis</div>
+                                <div class="signature">def (self)</div>
+                                <div class="docstring">Get distance analysis results.
+
+Returns:
+    Dictionary with distance analysis</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">get_route_analysis</div>
+                                <div class="signature">def (self)</div>
+                                <div class="docstring">Get route analysis results.
+
+Returns:
+    Dictionary with route analysis</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">get_classification_results</div>
+                                <div class="signature">def (self)</div>
+                                <div class="docstring">Get schedule classification results.
+
+Returns:
+    Dictionary with classification results</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">get_data_summary</div>
+                                <div class="signature">def (self)</div>
+                                <div class="docstring">Get summary statistics of processed data.
+
+Returns:
+    Dictionary with summary statistics</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">save_processed_data</div>
+                                <div class="signature">def (self, output_path, format)</div>
+                                <div class="docstring">Save processed data to file.
+
+Args:
+    output_path: Path to save the file
+    format: File format ('csv' or 'excel')</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">run_vehicle_scheduling</div>
+                                <div class="signature">def (self, depot_coordinates, fleet_sizes, operating_cost_multiplier, fixed_cost_multiplier, avg_speed, max_dist_zero_time, solver_output, generate_plots, output_file)</div>
+                                <div class="docstring">Run Vehicle Scheduling Problem optimization.
+
+This method extracts trip data from preprocessing pipeline and solves VSP
+to assign trips to vehicles optimally.
+
+Args:
+    depot_coordinates: Dictionary mapping depot names to (lat, lon) tuples
+        Example: {"Depot-08": (12.9716, 77.5946)}
+    fleet_sizes: Dictionary mapping depot names to fleet sizes
+        Example: {"Depot-08": 5, "Depot-17": 2}
+    operating_cost_multiplier: Cost per km for operating trips (default: 80.0)
+    fixed_cost_multiplier: Fixed cost per vehicle (default: 16000.0)
+    avg_speed: Average speed for deadhead calculations in km/h (default: 25.0)
+    max_dist_zero_time: Maximum distance (km) allowed for zero-time deadhead (default: 1.5)
+    solver_output: Whether to show solver output (default: False)
+    generate_plots: Whether to generate Gantt chart visualization (default: True)
+    output_file: Path for output Gantt chart HTML file (default: "vehicle_gantt.html")
+
+Returns:
+    Dictionary with VSP results:
+        - 'results': Dictionary with results for each depot
+        - 'vehicle_schedules': DataFrame with vehicle schedule information
+        - 'summary': Summary statistics
+
+Raises:
+    ValueError: If no processed data is available</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">get_vsp_results</div>
+                                <div class="signature">def (self)</div>
+                                <div class="docstring">Get Vehicle Scheduling Problem results.
+
+Returns:
+    Dictionary with VSP results</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">get_vehicle_schedules</div>
+                                <div class="signature">def (self)</div>
+                                <div class="docstring">Get vehicle schedules as DataFrame.
+
+Returns:
+    DataFrame with vehicle schedule information</div>
+                            </div>
+                            </div></div></div>
+
+        <div class="module-section" id="module-vehicle_scheduling_pipeline">
+            <h2 class="module-title">vehicle_scheduling_pipeline</h2>
+        
+                <div class="docstring">
+                    <strong>Module Description:</strong><br>
+                    Vehicle Scheduling Problem (VSP) Pipeline.
+
+This module provides Vehicle Scheduling Problem optimization capabilities:
+- Network arc generation (trips, deadheads, pull-out/in, circulation)
+- VSP optimization using pyscipopt
+- Vehicle schedule construction
+- Distance matrix generation from trip data
+- Integration with existing preprocessing and analytics pipelines
+- Visualization of vehicle schedules
+
+The VSP pipeline extracts required data from:
+- Data Preprocessing Pipeline: Trip data (Schedule Number, Trip Sequence, Start/End Times, Stop IDs)
+- Data Analytics Pipeline: Distance calculations (Haversine formula)
+                </div>
+                
+                    <div class="class-section">
+                        <div class="class-name">class VSPSolver</div>
+                    
+                        <div class="docstring">Vehicle Scheduling Problem Solver.
+
+Solves the VSP using network flow formulation to assign trips to vehicles
+minimizing operating costs while respecting time and depot constraints.</div>
+                        <div class="method-list"><strong>Methods:</strong>
+                            <div class="method-item">
+                                <div class="function-name">__init__</div>
+                                <div class="signature">def (self, trip_data, depot_coordinates, distance_matrix, operating_cost_multiplier, fixed_cost_multiplier, avg_speed, max_dist_zero_time)</div>
+                                <div class="docstring">Initialize VSP Solver.
+
+Args:
+    trip_data: DataFrame with trip data. Required columns:
+        - Schedule Number, Trip Sequence
+        - Start Time, End Time
+        - Start Bus Stop ID, End Bus Stop ID
+        - start_lat, start_lon, end_lat, end_lon (for distance calculations)
+        - Depot (optional, if not in trip_data, will be inferred)
+    depot_coordinates: Dictionary mapping depot names to (lat, lon) tuples
+        Example: {"Depot-08": (12.9716, 77.5946)}
+    distance_matrix: Optional pre-computed distance matrix.
+        Format: {stop_id: {stop_id: distance_km}}
+    operating_cost_multiplier: Cost per km for operating trips
+    fixed_cost_multiplier: Fixed cost per vehicle
+    avg_speed: Average speed for deadhead calculations (km/h)
+    max_dist_zero_time: Maximum distance (km) allowed for zero-time deadhead</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">_build_distance_matrix</div>
+                                <div class="signature">def (self)</div>
+                                <div class="docstring">Build distance matrix from trip data using stop coordinates.</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">_prepare_trip_data</div>
+                                <div class="signature">def (self)</div>
+                                <div class="docstring">Prepare trip data for VSP solver.</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">_trips_from_dataframe</div>
+                                <div class="signature">def (self, df)</div>
+                                <div class="docstring">Convert DataFrame to trip format for arc generation.</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">_get_depot_node</div>
+                                <div class="signature">def (self, depot_name)</div>
+                                <div class="docstring">Get depot node identifier from depot name.</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">_get_distance</div>
+                                <div class="signature">def (self, stop1, stop2)</div>
+                                <div class="docstring">Get distance between two stops.</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">_minutes_between</div>
+                                <div class="signature">def (self, t1, t2)</div>
+                                <div class="docstring">Compute difference between two datetimes in minutes.</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">generate_arcs</div>
+                                <div class="signature">def (self, trips, depot_name)</div>
+                                <div class="docstring">Generate network arcs for VSP.
+
+Arc types:
+- trip: Trip arc (must be covered)
+- pull-out: From depot to trip start
+- pull-in: From trip end to depot
+- deadhead: Between consecutive trips
+- circulation: Depot circulation (determines fleet size)
+
+Args:
+    trips: List of trip dictionaries
+    depot_name: Depot name (e.g., "Depot-08")
+
+Returns:
+    List of arcs as tuples: (start_node, end_node, cost, arc_type, trip_id)</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">solve_vsp</div>
+                                <div class="signature">def (self, arcs, fleet_size, solver_output)</div>
+                                <div class="docstring">Solve Vehicle Scheduling Problem.
+
+Args:
+    arcs: List of network arcs
+    fleet_size: Number of vehicles available
+    solver_output: Whether to show solver output
+
+Returns:
+    Tuple of (x_vals dictionary, list of trips_served)</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">build_vehicle_paths</div>
+                                <div class="signature">def (self, arcs, x_vals, depot_name, fleet_size)</div>
+                                <div class="docstring">Build vehicle schedules from VSP solution.
+
+Only vehicles that serve at least one trip are included in the result.
+Vehicles that don't serve any trips are tracked separately as unused.
+
+Args:
+    arcs: List of network arcs
+    x_vals: Solution values from VSP solver
+    depot_name: Depot name
+    fleet_size: Number of vehicles
+
+Returns:
+    Dictionary mapping vehicle IDs to lists of trip IDs (only vehicles with trips)</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">solve_for_depot</div>
+                                <div class="signature">def (self, depot_name, fleet_size, solver_output)</div>
+                                <div class="docstring">Solve VSP for a specific depot.
+
+Args:
+    depot_name: Depot name (e.g., "Depot-08")
+    fleet_size: Number of vehicles available
+    solver_output: Whether to show solver output
+
+Returns:
+    Dictionary with solution results:
+        - 'x_vals': Solution values
+        - 'trips_served': List of trip IDs served
+        - 'vehicle_paths': Vehicle schedules (only vehicles with trips included)
+        - 'unused_vehicles_count': Number of vehicles with no trips assigned
+        - 'active_vehicles': Number of vehicles actually serving trips
+        - 'fleet_size': Total fleet size
+        - 'arcs': Generated arcs
+        - 'depot_trips': Trip data for this depot
+
+Note:
+    Vehicles with empty trip lists are automatically filtered out before
+    counting. Only vehicles that serve at least one trip are included in
+    vehicle_paths. This ensures accurate vehicle counting.</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">plot_vehicle_gantt</div>
+                                <div class="signature">def (self, vehicle_paths, output_file)</div>
+                                <div class="docstring">Plot Gantt chart of vehicle schedules.
+
+Only vehicles with at least one trip are included in the chart.
+Vehicles with empty trip lists are automatically filtered out.
+
+Args:
+    vehicle_paths: Dictionary mapping vehicle IDs to trip IDs
+        (vehicles with empty lists will be excluded from visualization)
+    output_file: Output HTML file path
+
+Note:
+    This method filters out vehicles with no trips before generating the chart.
+    This ensures that only vehicles actually serving trips appear in the
+    visualization, providing accurate visual representation of vehicle utilization.</div>
+                            </div>
+                            </div></div>
+                    <div class="class-section">
+                        <div class="class-name">class VehicleSchedulingPipeline</div>
+                    
+                        <div class="docstring">Complete Vehicle Scheduling Pipeline.
+
+Integrates with existing preprocessing and analytics pipelines to solve VSP.</div>
+                        <div class="method-list"><strong>Methods:</strong>
+                            <div class="method-item">
+                                <div class="function-name">__init__</div>
+                                <div class="signature">def (self, trip_data, depot_coordinates, fleet_sizes, operating_cost_multiplier, fixed_cost_multiplier, avg_speed, max_dist_zero_time)</div>
+                                <div class="docstring">Initialize Vehicle Scheduling Pipeline.
+
+Args:
+    trip_data: Processed trip data from preprocessing pipeline
+    depot_coordinates: Dictionary mapping depot names to (lat, lon)
+    fleet_sizes: Dictionary mapping depot names to fleet sizes
+    operating_cost_multiplier: Cost per km for operating trips
+    fixed_cost_multiplier: Fixed cost per vehicle
+    avg_speed: Average speed for deadhead calculations (km/h)
+    max_dist_zero_time: Maximum distance for zero-time deadhead (km)</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">solve_multi_depot</div>
+                                <div class="signature">def (self, solver_output)</div>
+                                <div class="docstring">Solve VSP for multiple depots sequentially.
+
+Args:
+    solver_output: Whether to show solver output
+
+Returns:
+    Dictionary with results for each depot</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">get_vehicle_schedules</div>
+                                <div class="signature">def (self)</div>
+                                <div class="docstring">Get vehicle schedules as DataFrame.
+
+Returns:
+    DataFrame with vehicle schedule information</div>
+                            </div>
+                            
+                            <div class="method-item">
+                                <div class="function-name">plot_all_vehicles</div>
+                                <div class="signature">def (self, output_file)</div>
+                                <div class="docstring">Plot Gantt chart for all vehicles across all depots.
+
+Only vehicles with at least one trip are included.
+Vehicles with empty trip lists are automatically filtered out.
+
+Args:
+    output_file: Output HTML file path
+
+Note:
+    This method applies an additional safety filter to ensure vehicles with
+    no trips are excluded from multi-depot visualizations.</div>
+                            </div>
+                            </div></div></div>
+
+        <div class="module-section" id="module-data_pipeline_utils">
+            <h2 class="module-title">data_pipeline_utils</h2>
+        
+                <div class="docstring">
+                    <strong>Module Description:</strong><br>
+                    Utility functions for data preprocessing and integration.
+
+Common functions for:
+- Data validation
+- Data cleaning
+- Data quality checks
+- Statistics and reporting
+                </div>
+                
+                    <div class="function-section">
+                        <div class="function-name">def validate_data_quality</div>
+                        <div class="signature">def (df, required_columns, check_duplicates, check_missing)</div>
+                        <div class="docstring">Validate data quality.
+
+Args:
+    df: DataFrame to validate
+    required_columns: List of required columns
+    check_duplicates: Whether to check for duplicates
+    check_missing: Whether to check for missing values
+
+Returns:
+    Tuple of (is_valid, list_of_issues)</div>
+                    </div>
+                    
+                    <div class="function-section">
+                        <div class="function-name">def standardize_column_names</div>
+                        <div class="signature">def (df, column_mapping)</div>
+                        <div class="docstring">Standardize column names.
+
+Args:
+    df: DataFrame to standardize
+    column_mapping: Optional dictionary mapping old names to new names
+
+Returns:
+    DataFrame with standardized column names</div>
+                    </div>
+                    
+                    <div class="function-section">
+                        <div class="function-name">def clean_text_columns</div>
+                        <div class="signature">def (df, columns)</div>
+                        <div class="docstring">Clean text columns by removing extra whitespace and converting to uppercase.
+
+Args:
+    df: DataFrame to clean
+    columns: List of columns to clean (default: common text columns)
+
+Returns:
+    Cleaned DataFrame</div>
+                    </div>
+                    
+                    <div class="function-section">
+                        <div class="function-name">def remove_depot_trips</div>
+                        <div class="signature">def (df, depot_keywords, kept_trips_file)</div>
+                        <div class="docstring">Remove trips that start or end at the depot.
+
+Args:
+    df: Trip DataFrame
+    depot_keywords: List of depot keywords to identify depot trips
+    kept_trips_file: Optional path to save kept trips
+
+Returns:
+    Tuple of (kept_df, removed_df)</div>
+                    </div>
+                    
+                    <div class="function-section">
+                        <div class="function-name">def print_data_statistics</div>
+                        <div class="signature">def (df, group_by)</div>
+                        <div class="docstring">Print data statistics.
+
+Args:
+    df: DataFrame to analyze
+    group_by: Optional column to group by</div>
+                    </div>
+                    
+                    <div class="function-section">
+                        <div class="function-name">def get_schedule_trip_stats</div>
+                        <div class="signature">def (df)</div>
+                        <div class="docstring">Get statistics for schedules and trips.
+
+Args:
+    df: Trip DataFrame
+
+Returns:
+    Dictionary with statistics</div>
+                    </div>
+                    
+                    <div class="function-section">
+                        <div class="function-name">def handle_missing_stops</div>
+                        <div class="signature">def (df, route_master)</div>
+                        <div class="docstring">Handle missing stop information.
+
+Args:
+    df: Trip DataFrame
+    route_master: Optional Route Master DataFrame for reference
+
+Returns:
+    DataFrame with missing stops handled</div>
+                    </div>
+                    
+                    <div class="function-section">
+                        <div class="function-name">def convert_time_columns</div>
+                        <div class="signature">def (df, time_columns)</div>
+                        <div class="docstring">Convert time columns to datetime format.
+
+Args:
+    df: DataFrame with time columns
+    time_columns: List of time column names (default: ['Start Time', 'End Time'])
+
+Returns:
+    DataFrame with converted time columns</div>
+                    </div>
+                    
+                    <div class="function-section">
+                        <div class="function-name">def ensure_unique_trip_ids</div>
+                        <div class="signature">def (df)</div>
+                        <div class="docstring">Ensure unique trip IDs exist in the DataFrame.
+
+Args:
+    df: Trip DataFrame
+
+Returns:
+    DataFrame with Trip ID column added/updated</div>
+                    </div>
+                    </div>
+
+    <div style="text-align: center; padding: 20px; color: #666; margin-top: 50px;">
+        <p>Generated using Python AST parsing and pydoc-style formatting</p>
+        <p>Transport Stack Data Processing Pipelines</p>
+    </div>
+</body>
+</html>

@@ -1,0 +1,184 @@
+############################################################
+# TS-VSP PROJECT GITIGNORE
+# Optimized for:
+# - Python
+# - GTFS processing
+# - SUMO / Transport datasets
+# - Large file protection
+# - VSCode, PyCharm, Jupyter
+############################################################
+
+
+##############
+# PROJECT DATA
+##############
+
+# Exclude the entire data folder
+data/
+
+# If you want to keep config files inside data, un-comment:
+# !data/config/
+# !data/*.json
+
+
+################
+# PYTHON IGNORE
+################
+
+# Bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Compiled extensions
+*.so
+
+# Virtual environments
+env/
+venv/
+.venv/
+ENV/
+python-env/
+.conda/
+conda-env/
+
+# Python egg and build
+*.egg-info/
+*.egg
+dist/
+build/
+
+# pip logs
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Unit test / coverage
+.htmlcov/
+.tox/
+.nox/
+.coverage
+coverage.xml
+*.cover
+.cache/
+pytest_cache/
+.pytest_cache/
+hypothesis/
+
+# Jupyter notebook checkpoints
+.ipynb_checkpoints/
+
+
+###################
+# IDE CONFIG FILES
+###################
+
+# VSCode
+.vscode/
+
+# PyCharm
+.idea/
+
+# Sublime
+*.sublime-project
+*.sublime-workspace
+
+
+########################
+# OS / TEMP FILES
+########################
+
+.DS_Store
+Thumbs.db
+ehthumbs.db
+*.tmp
+*.temp
+*.swp
+*.swo
+*.bak
+
+
+#############################
+# LOGS / DEBUG / TEMP OUTPUT
+#############################
+
+logs/
+*.log
+*.out
+*.err
+*.tmp
+nohup.out
+
+
+###########################################
+# MODEL / CACHE / PIPELINE OUTPUT ARTIFACTS
+###########################################
+
+checkpoints/
+experiments/
+output/
+results/
+runs/
+saved_models/
+models/
+
+# Large model/data files (safety)
+*.h5
+*.hdf5
+*.pkl
+*.pickle
+*.joblib
+*.pt
+*.pth
+*.onnx
+
+
+##########################
+# GTFS / ITS / TRANSPORT
+##########################
+
+# GTFS CSV Dumps
+*.zip
+*.gtfs
+*.feed
+gtfs_*/*
+GTFS_*/**
+
+# SUMO related
+*.xml
+*.rou.xml
+*.net.xml
+*.poly.xml
+*.sumocfg
+
+# Graphs and heavy network files
+*.graphml
+*.gpickle
+*.osm
+*.geojson
+
+
+###########################
+# INTERNAL CACHES / TEMP
+###########################
+
+.cache/
+.tmp/
+temp/
+tmp/
+
+# Custom ts-vsp caches
+distance_cache/
+distance_matrices/
+vsp-output/
+vsp-results/
+vsp-cache/
+
+
+############################################
+# OPTIONAL OVERRIDES
+############################################
+
+# You may want to keep template config files:
+# !config/example.yaml
+# !config/settings.example.json
+

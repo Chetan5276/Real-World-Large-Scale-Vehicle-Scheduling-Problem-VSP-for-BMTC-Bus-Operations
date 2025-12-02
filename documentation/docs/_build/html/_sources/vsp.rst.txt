@@ -1,0 +1,218 @@
+Vehicle Scheduling Problem (VSP) Pipeline
+==========================================
+
+The Vehicle Scheduling Problem (VSP) Pipeline provides optimization capabilities for assigning vehicles to trips using network flow formulation. It integrates seamlessly with existing preprocessing and analytics pipelines.
+
+.. automodule:: pipelines.vehicle_scheduling_pipeline
+   :members:
+   :undoc-members:
+   :show-inheritance:
+
+Key Features
+------------
+
+- **Network Arc Generation**: Generates trip arcs, deadhead arcs, pull-out/in arcs, and circulation arcs
+- **VSP Optimization**: Uses pyscipopt solver for constraint integer programming
+- **Multi-Depot Support**: Handles multiple depots sequentially with trip assignment tracking
+- **Distance Integration**: Uses distance calculations from analytics pipeline
+- **Vehicle Path Building**: Constructs vehicle schedules from optimization solution
+- **Visualization**: Generates Gantt charts showing vehicle schedules
+- **Accurate Vehicle Tracking**: Vehicles with no trips are excluded from counts and visualizations
+
+Integration with Existing Pipelines
+-----------------------------------
+
+The VSP pipeline extracts required data from:
+
+- **Preprocessing Pipeline**: Trip data (Schedule Number, Trip Sequence, Start/End Times, Stop IDs, Coordinates)
+- **Analytics Pipeline**: Distance calculations using Haversine formula
+
+Usage Example
+-------------
+
+.. code-block:: python
+
+   from pipelines.main_data_pipeline import ScheduleTripDataPipeline
+   from pipelines.data_pipeline_config import DEFAULT_DATA_PATHS, DEFAULT_DEPOT_COORDINATES, DEFAULT_FLEET_SIZES
+   
+   # Initialize pipeline
+   pipeline = ScheduleTripDataPipeline(
+       active_form4_path=DEFAULT_DATA_PATHS['active_form4'],
+       gtfs_routes_path=DEFAULT_DATA_PATHS['gtfs_routes'],
+       gtfs_trips_path=DEFAULT_DATA_PATHS['gtfs_trips'],
+       gtfs_stop_times_path=DEFAULT_DATA_PATHS['gtfs_stop_times'],
+       gtfs_stops_path=DEFAULT_DATA_PATHS['gtfs_stops']
+   )
+   
+   # Preprocess data
+   processed_data = pipeline.preprocess_schedule_data(
+       depot_list=["Depot-08", "Depot-17"],
+       schedule_types=["Day Out"],
+       route_prefix="K-2"
+   )
+   
+   # Run VSP optimization
+   vsp_results = pipeline.run_vehicle_scheduling(
+       depot_coordinates=DEFAULT_DEPOT_COORDINATES,
+       fleet_sizes=DEFAULT_FLEET_SIZES,
+       operating_cost_multiplier=80.0,
+       fixed_cost_multiplier=16000.0,
+       avg_speed=25.0,
+       max_dist_zero_time=1.5,
+       generate_plots=True
+   )
+   
+   # Get vehicle schedules
+   vehicle_schedules = pipeline.get_vehicle_schedules()
+   print(vehicle_schedules)
+
+Classes
+-------
+
+.. autoclass:: VSPSolver
+   :members:
+   :special-members: __init__
+
+.. autoclass:: VehicleSchedulingPipeline
+   :members:
+   :special-members: __init__
+
+Key Methods
+-----------
+
+VSPSolver Methods
+~~~~~~~~~~~~~~~~~
+
+.. automethod:: VSPSolver.generate_arcs
+
+.. automethod:: VSPSolver.solve_vsp
+
+.. automethod:: VSPSolver.build_vehicle_paths
+
+.. automethod:: VSPSolver.solve_for_depot
+
+.. automethod:: VSPSolver.plot_vehicle_gantt
+
+VehicleSchedulingPipeline Methods
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. automethod:: VehicleSchedulingPipeline.solve_multi_depot
+
+.. automethod:: VehicleSchedulingPipeline.get_vehicle_schedules
+
+.. automethod:: VehicleSchedulingPipeline.plot_all_vehicles
+
+Network Arc Types
+-----------------
+
+The VSP pipeline generates several types of arcs:
+
+1. **Trip Arcs**: Must be covered (constraint: x == 1)
+   - Each trip must be served by exactly one vehicle
+
+2. **Pull-out Arcs**: From depot to first trip stop
+   - Represents vehicle leaving depot to start first trip
+
+3. **Pull-in Arcs**: From last trip stop to depot
+   - Represents vehicle returning to depot after last trip
+
+4. **Deadhead Arcs**: Between consecutive trips
+   - Time-feasible connections between trips
+   - Cost based on distance and time
+
+5. **Circulation Arcs**: Depot circulation
+   - Determines fleet size requirement
+
+Vehicle Tracking and Filtering
+--------------------------------
+
+The VSP pipeline includes comprehensive vehicle tracking:
+
+- **Vehicle Filtering**: Vehicles with no trips are automatically excluded from:
+  - Vehicle counts in statistics
+  - Gantt chart visualizations
+  - Vehicle schedule outputs
+
+- **Accurate Reporting**: 
+  - `vehicles_used` = only vehicles serving trips
+  - `unused_vehicles` = fleet_size - vehicles_used
+
+- **Multi-Level Filtering**: Filtering happens at multiple points:
+  - In `build_vehicle_paths()`: Only vehicles with trips are added to dictionary
+  - In `solve_for_depot()`: Additional safety filter removes empty vehicles
+  - In `plot_vehicle_gantt()`: Vehicles with no trips excluded from visualization
+  - In `plot_all_vehicles()`: Additional safety filter for multi-depot visualizations
+
+Optimization Objectives
+-----------------------
+
+The VSP solver supports different optimization objectives:
+
+- **Deadheading Minimization**: Reduces distance traveled between consecutive trips
+- **Interlining Minimization**: Reduces distance when vehicles switch between routes
+- **Both**: Balances deadheading and interlining objectives
+
+Constraints
+-----------
+
+The VSP model includes:
+
+- **Flow Conservation**: At each node, flow in equals flow out
+- **Fleet Size Constraint**: Limited by circulation arcs
+- **Trip Coverage**: All trips must be served (hard constraint)
+- **Time Feasibility**: Deadhead arcs only between time-feasible trips
+
+Output Structure
+----------------
+
+The VSP pipeline returns a comprehensive results dictionary:
+
+.. code-block:: python
+
+   {
+       'results': {
+           'Depot-08': {
+               'x_vals': {...},           # Solution values
+               'trips_served': [...],     # List of trip IDs served
+               'vehicle_paths': {...},    # Vehicle schedules (only vehicles with trips)
+               'unused_vehicles_count': int,  # Vehicles with no trips
+               'active_vehicles': int,   # Vehicles actually serving trips
+               'fleet_size': int,        # Total fleet size
+               'arcs': [...],             # Generated arcs
+               'depot_trips': DataFrame  # Trip data for depot
+           }
+       },
+       'vehicle_schedules': DataFrame,    # Vehicle schedule DataFrame
+       'summary': {
+           'total_trips': int,
+           'total_trips_served': int,
+           'total_unassigned_trips': int,
+           'coverage_rate': float,
+           'total_vehicles_used': int,   # Only vehicles with trips
+           'total_unused_vehicles': int,  # fleet_size - vehicles_used
+           'depot_summary': {...}
+       }
+   }
+
+Dependencies
+------------
+
+The VSP pipeline requires:
+
+- **pyscipopt**: Required for VSP optimization
+  .. code-block:: bash
+
+     pip install pyscipopt
+
+- **plotly**: Required for visualizations (optional)
+  .. code-block:: bash
+
+     pip install plotly
+
+See Also
+--------
+
+- :doc:`main_pipeline` - Main pipeline integration with VSP methods
+- :doc:`analytics` - Distance calculations used by VSP
+- :doc:`preprocessing` - Trip data preprocessing for VSP
+

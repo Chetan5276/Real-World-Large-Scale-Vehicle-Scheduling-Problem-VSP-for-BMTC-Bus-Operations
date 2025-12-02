@@ -1,0 +1,155 @@
+
+<!DOCTYPE html>
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="generator" content="Docutils 0.18.1: http://docutils.sourceforge.net/" />
+
+    <title>Transport Stack Data Pipelines - High-Level Overview &#8212; Transport Stack Data Pipelines - High-Level 1.0.0 documentation</title>
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css" />
+    <link rel="stylesheet" type="text/css" href="_static/classic.css" />
+    
+    <script data-url_root="./" id="documentation_options" src="_static/documentation_options.js"></script>
+    <script src="_static/jquery.js"></script>
+    <script src="_static/underscore.js"></script>
+    <script src="_static/_sphinx_javascript_frameworks_compat.js"></script>
+    <script src="_static/doctools.js"></script>
+    
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" /> 
+  </head><body>
+    <div class="related" role="navigation" aria-label="related navigation">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="genindex.html" title="General Index"
+             accesskey="I">index</a></li>
+        <li class="nav-item nav-item-0"><a href="#">Transport Stack Data Pipelines - High-Level 1.0.0 documentation</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">Transport Stack Data Pipelines - High-Level Overview</a></li> 
+      </ul>
+    </div>  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          <div class="body" role="main">
+            
+  <section id="transport-stack-data-pipelines-high-level-overview">
+<h1>Transport Stack Data Pipelines - High-Level Overview<a class="headerlink" href="#transport-stack-data-pipelines-high-level-overview" title="Permalink to this heading">¶</a></h1>
+<p>Welcome to the high-level overview of the Transport Stack Data Pipelines.</p>
+<section id="system-overview">
+<h2>System Overview<a class="headerlink" href="#system-overview" title="Permalink to this heading">¶</a></h2>
+<p>The Transport Stack Data Pipelines provide a comprehensive solution for processing transit schedule and trip data using GTFS (General Transit Feed Specification) format.</p>
+</section>
+<section id="architecture">
+<h2>Architecture<a class="headerlink" href="#architecture" title="Permalink to this heading">¶</a></h2>
+<p>The system consists of five main pipelines:</p>
+<ol class="arabic simple">
+<li><p><strong>Preprocessing Pipeline</strong>: Loads GTFS data and Active Form IV, generates schedule trip master</p></li>
+<li><p><strong>Integration Pipeline</strong>: Merges schedule data with actual trip performance data</p></li>
+<li><p><strong>Analytics Pipeline</strong>: Performs utilization, distance, and route analysis</p></li>
+<li><p><strong>Vehicle Scheduling Pipeline (VSP)</strong>: Optimizes vehicle assignments to trips using network flow formulation</p></li>
+<li><p><strong>Main Pipeline</strong>: Unified interface for end-to-end workflows including VSP optimization</p></li>
+</ol>
+</section>
+<section id="quick-start">
+<h2>Quick Start<a class="headerlink" href="#quick-start" title="Permalink to this heading">¶</a></h2>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span> <span class="nn">pipelines.main_data_pipeline</span> <span class="kn">import</span> <span class="n">ScheduleTripDataPipeline</span>
+<span class="kn">from</span> <span class="nn">pipelines.data_pipeline_config</span> <span class="kn">import</span> <span class="n">DEFAULT_DATA_PATHS</span><span class="p">,</span> <span class="n">DEFAULT_DEPOT_COORDINATES</span><span class="p">,</span> <span class="n">DEFAULT_FLEET_SIZES</span>
+
+<span class="n">pipeline</span> <span class="o">=</span> <span class="n">ScheduleTripDataPipeline</span><span class="p">(</span>
+    <span class="n">active_form4_path</span><span class="o">=</span><span class="n">DEFAULT_DATA_PATHS</span><span class="p">[</span><span class="s1">&#39;active_form4&#39;</span><span class="p">],</span>
+    <span class="n">gtfs_routes_path</span><span class="o">=</span><span class="n">DEFAULT_DATA_PATHS</span><span class="p">[</span><span class="s1">&#39;gtfs_routes&#39;</span><span class="p">],</span>
+    <span class="n">gtfs_trips_path</span><span class="o">=</span><span class="n">DEFAULT_DATA_PATHS</span><span class="p">[</span><span class="s1">&#39;gtfs_trips&#39;</span><span class="p">],</span>
+    <span class="n">gtfs_stop_times_path</span><span class="o">=</span><span class="n">DEFAULT_DATA_PATHS</span><span class="p">[</span><span class="s1">&#39;gtfs_stop_times&#39;</span><span class="p">],</span>
+    <span class="n">gtfs_stops_path</span><span class="o">=</span><span class="n">DEFAULT_DATA_PATHS</span><span class="p">[</span><span class="s1">&#39;gtfs_stops&#39;</span><span class="p">]</span>
+<span class="p">)</span>
+
+<span class="c1"># Run complete pipeline</span>
+<span class="n">result</span> <span class="o">=</span> <span class="n">pipeline</span><span class="o">.</span><span class="n">run_complete_pipeline</span><span class="p">(</span>
+    <span class="n">depot_list</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;Depot-08&quot;</span><span class="p">],</span>
+    <span class="n">schedule_types</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;Day Out&quot;</span><span class="p">],</span>
+    <span class="n">route_prefix</span><span class="o">=</span><span class="s2">&quot;K-2&quot;</span>
+<span class="p">)</span>
+
+<span class="c1"># Run VSP optimization</span>
+<span class="n">vsp_results</span> <span class="o">=</span> <span class="n">pipeline</span><span class="o">.</span><span class="n">run_vehicle_scheduling</span><span class="p">(</span>
+    <span class="n">depot_coordinates</span><span class="o">=</span><span class="n">DEFAULT_DEPOT_COORDINATES</span><span class="p">,</span>
+    <span class="n">fleet_sizes</span><span class="o">=</span><span class="n">DEFAULT_FLEET_SIZES</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+</section>
+<section id="key-features">
+<h2>Key Features<a class="headerlink" href="#key-features" title="Permalink to this heading">¶</a></h2>
+<ul class="simple">
+<li><p>GTFS-based data processing</p></li>
+<li><p>Comprehensive analytics capabilities</p></li>
+<li><p>Vehicle scheduling optimization (VSP)</p></li>
+<li><p>Flexible filtering and classification</p></li>
+<li><p>Data quality validation</p></li>
+<li><p>Multi-depot support</p></li>
+<li><p>Accurate vehicle tracking and unused vehicle reporting</p></li>
+</ul>
+<p>For detailed documentation, see the full documentation in the <cite>docs/</cite> directory.</p>
+</section>
+</section>
+
+
+            <div class="clearer"></div>
+          </div>
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="main navigation">
+        <div class="sphinxsidebarwrapper">
+  <div>
+    <h3><a href="#">Table of Contents</a></h3>
+    <ul>
+<li><a class="reference internal" href="#">Transport Stack Data Pipelines - High-Level Overview</a><ul>
+<li><a class="reference internal" href="#system-overview">System Overview</a></li>
+<li><a class="reference internal" href="#architecture">Architecture</a></li>
+<li><a class="reference internal" href="#quick-start">Quick Start</a></li>
+<li><a class="reference internal" href="#key-features">Key Features</a></li>
+</ul>
+</li>
+</ul>
+
+  </div>
+  <div role="note" aria-label="source link">
+    <h3>This Page</h3>
+    <ul class="this-page-menu">
+      <li><a href="_sources/index.rst.txt"
+            rel="nofollow">Show Source</a></li>
+    </ul>
+   </div>
+<div id="searchbox" style="display: none" role="search">
+  <h3 id="searchlabel">Quick search</h3>
+    <div class="searchformwrapper">
+    <form class="search" action="search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</div>
+<script>document.getElementById('searchbox').style.display = "block"</script>
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="related" role="navigation" aria-label="related navigation">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="genindex.html" title="General Index"
+             >index</a></li>
+        <li class="nav-item nav-item-0"><a href="#">Transport Stack Data Pipelines - High-Level 1.0.0 documentation</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">Transport Stack Data Pipelines - High-Level Overview</a></li> 
+      </ul>
+    </div>
+    <div class="footer" role="contentinfo">
+        &#169; Copyright 2025, Transport Stack.
+      Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 5.0.2.
+    </div>
+  </body>
+</html>

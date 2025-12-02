@@ -1,0 +1,507 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.0 Transitional//EN">
+<html><head><title>Python: module data_integration_pipeline</title>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+</head><body bgcolor="#f0f0f8">
+
+<table width="100%" cellspacing=0 cellpadding=2 border=0 summary="heading">
+<tr bgcolor="#7799ee">
+<td valign=bottom>&nbsp;<br>
+<font color="#ffffff" face="helvetica, arial">&nbsp;<br><big><big><strong>data_integration_pipeline</strong></big></big></font></td
+><td align=right valign=bottom
+><font color="#ffffff" face="helvetica, arial"><a href=".">index</a><br><a href="file:/home/chetan/anaconda3/envs/TransportStack/Scripts/data_integration_pipeline.py">/home/chetan/anaconda3/envs/TransportStack/Scripts/data_integration_pipeline.py</a></font></td></tr></table>
+    <p><tt>Data&nbsp;Integration&nbsp;Pipeline&nbsp;for&nbsp;Schedule&nbsp;and&nbsp;Trip&nbsp;Data.<br>
+&nbsp;<br>
+This&nbsp;module&nbsp;provides&nbsp;functionality&nbsp;for:<br>
+-&nbsp;Integrating&nbsp;schedule&nbsp;data&nbsp;with&nbsp;actual&nbsp;trip&nbsp;data<br>
+-&nbsp;Merging&nbsp;schedule&nbsp;trip&nbsp;master&nbsp;with&nbsp;latest&nbsp;schedules<br>
+-&nbsp;Combining&nbsp;actual&nbsp;trip&nbsp;durations&nbsp;with&nbsp;schedule&nbsp;data<br>
+-&nbsp;Creating&nbsp;unified&nbsp;datasets&nbsp;for&nbsp;analysis<br>
+-&nbsp;Schedule&nbsp;classification&nbsp;by&nbsp;route&nbsp;dedication<br>
+-&nbsp;Route&nbsp;tagging&nbsp;(full&nbsp;vs&nbsp;cut&nbsp;routes)<br>
+&nbsp;<br>
+Example:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;from&nbsp;data_integration_pipeline&nbsp;import&nbsp;<a href="#ScheduleTripIntegrator">ScheduleTripIntegrator</a><br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;integrator&nbsp;=&nbsp;<a href="#ScheduleTripIntegrator">ScheduleTripIntegrator</a>(<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;schedule_trip_master=processed_schedule_data,<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;actual_trips_path="path/to/actual_trips.csv"<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;integrator.load_actual_trips()<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;integrated_data&nbsp;=&nbsp;integrator.integrate_with_actual_trips(<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;on_columns=['Schedule&nbsp;Number',&nbsp;'Trip&nbsp;Sequence'],<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;merge_strategy='left'<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;)</tt></p>
+<p>
+<table width="100%" cellspacing=0 cellpadding=2 border=0 summary="section">
+<tr bgcolor="#aa55cc">
+<td colspan=3 valign=bottom>&nbsp;<br>
+<font color="#ffffff" face="helvetica, arial"><big><strong>Modules</strong></big></font></td></tr>
+    
+<tr><td bgcolor="#aa55cc"><tt>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</tt></td><td>&nbsp;</td>
+<td width="100%"><table width="100%" summary="list"><tr><td width="25%" valign=top><a href="logging.html">logging</a><br>
+</td><td width="25%" valign=top><a href="numpy.html">numpy</a><br>
+</td><td width="25%" valign=top><a href="pandas.html">pandas</a><br>
+</td><td width="25%" valign=top></td></tr></table></td></tr></table><p>
+<table width="100%" cellspacing=0 cellpadding=2 border=0 summary="section">
+<tr bgcolor="#ee77aa">
+<td colspan=3 valign=bottom>&nbsp;<br>
+<font color="#ffffff" face="helvetica, arial"><big><strong>Classes</strong></big></font></td></tr>
+    
+<tr><td bgcolor="#ee77aa"><tt>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</tt></td><td>&nbsp;</td>
+<td width="100%"><dl>
+<dt><font face="helvetica, arial"><a href="builtins.html#object">builtins.object</a>
+</font></dt><dd>
+<dl>
+<dt><font face="helvetica, arial"><a href="data_integration_pipeline.html#ScheduleTripIntegrator">ScheduleTripIntegrator</a>
+</font></dt></dl>
+</dd>
+</dl>
+ <p>
+<table width="100%" cellspacing=0 cellpadding=2 border=0 summary="section">
+<tr bgcolor="#ffc8d8">
+<td colspan=3 valign=bottom>&nbsp;<br>
+<font color="#000000" face="helvetica, arial"><a name="ScheduleTripIntegrator">class <strong>ScheduleTripIntegrator</strong></a>(<a href="builtins.html#object">builtins.object</a>)</font></td></tr>
+    
+<tr bgcolor="#ffc8d8"><td rowspan=2><tt>&nbsp;&nbsp;&nbsp;</tt></td>
+<td colspan=2><tt><a href="#ScheduleTripIntegrator">ScheduleTripIntegrator</a>(schedule_trip_master:&nbsp;pandas.core.frame.DataFrame,&nbsp;actual_trips_path:&nbsp;Optional[str]&nbsp;=&nbsp;None,&nbsp;latest_schedule_trip_master_path:&nbsp;Optional[str]&nbsp;=&nbsp;None)<br>
+&nbsp;<br>
+Integrates&nbsp;schedule&nbsp;data&nbsp;with&nbsp;actual&nbsp;trip&nbsp;data&nbsp;and&nbsp;performs&nbsp;schedule&nbsp;classification.<br>
+&nbsp;<br>
+This&nbsp;class&nbsp;handles&nbsp;integration&nbsp;of&nbsp;schedule&nbsp;trip&nbsp;master&nbsp;data&nbsp;with:<br>
+-&nbsp;Actual&nbsp;trip&nbsp;data&nbsp;(with&nbsp;real&nbsp;durations,&nbsp;speeds,&nbsp;etc.)<br>
+-&nbsp;Latest&nbsp;schedule&nbsp;trip&nbsp;master&nbsp;(with&nbsp;updated&nbsp;routes)<br>
+-&nbsp;Provides&nbsp;classification&nbsp;and&nbsp;tagging&nbsp;capabilities<br>
+&nbsp;<br>
+Attributes:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;schedule_trip_master&nbsp;(pd.DataFrame):&nbsp;Base&nbsp;schedule&nbsp;trip&nbsp;master&nbsp;data<br>
+&nbsp;&nbsp;&nbsp;&nbsp;actual_trips&nbsp;(pd.DataFrame):&nbsp;Actual&nbsp;trips&nbsp;data&nbsp;after&nbsp;loading<br>
+&nbsp;&nbsp;&nbsp;&nbsp;latest_schedule_trip_master&nbsp;(pd.DataFrame):&nbsp;Latest&nbsp;schedule&nbsp;trip&nbsp;master&nbsp;after&nbsp;loading<br>
+&nbsp;&nbsp;&nbsp;&nbsp;integrated_data&nbsp;(pd.DataFrame):&nbsp;Result&nbsp;of&nbsp;integration&nbsp;operations<br>
+&nbsp;<br>
+Example:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;integrator&nbsp;=&nbsp;<a href="#ScheduleTripIntegrator">ScheduleTripIntegrator</a>(<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;schedule_trip_master=processed_data,<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;actual_trips_path="Data/Latest_speeds/Trip_Master_Schedule_With_GraphDurations.csv"<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;integrator.<a href="#ScheduleTripIntegrator-load_actual_trips">load_actual_trips</a>()<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;integrated&nbsp;=&nbsp;integrator.<a href="#ScheduleTripIntegrator-integrate_with_actual_trips">integrate_with_actual_trips</a>()<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;#&nbsp;Validate&nbsp;integration<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;is_valid,&nbsp;issues&nbsp;=&nbsp;integrator.<a href="#ScheduleTripIntegrator-validate_integration">validate_integration</a>()<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(f"Integration&nbsp;valid:&nbsp;{is_valid}")<br>&nbsp;</tt></td></tr>
+<tr><td>&nbsp;</td>
+<td width="100%">Methods defined here:<br>
+<dl><dt><a name="ScheduleTripIntegrator-__init__"><strong>__init__</strong></a>(self, schedule_trip_master: pandas.core.frame.DataFrame, actual_trips_path: Optional[str] = None, latest_schedule_trip_master_path: Optional[str] = None)</dt><dd><tt>Initialize&nbsp;the&nbsp;Schedule&nbsp;Trip&nbsp;Integrator.<br>
+&nbsp;<br>
+Args:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;schedule_trip_master&nbsp;(pd.DataFrame):&nbsp;DataFrame&nbsp;containing&nbsp;schedule&nbsp;trip&nbsp;master&nbsp;data.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Required&nbsp;columns:&nbsp;'Schedule&nbsp;Number',&nbsp;'Trip&nbsp;Sequence',&nbsp;'Route&nbsp;Number',<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;'Start&nbsp;Time',&nbsp;'End&nbsp;Time',&nbsp;'Start&nbsp;Bus&nbsp;Stop&nbsp;ID',&nbsp;'End&nbsp;Bus&nbsp;Stop&nbsp;ID'.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Typically&nbsp;output&nbsp;from&nbsp;ScheduleDataPreprocessor.process_complete().<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;actual_trips_path&nbsp;(Optional[str]):&nbsp;Path&nbsp;to&nbsp;actual&nbsp;trips&nbsp;CSV&nbsp;file.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Default:&nbsp;None.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Format:&nbsp;CSV&nbsp;file&nbsp;with&nbsp;actual&nbsp;trip&nbsp;data&nbsp;including&nbsp;durations,&nbsp;speeds,&nbsp;etc.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Required&nbsp;columns:&nbsp;'Schedule&nbsp;Number',&nbsp;'Trip&nbsp;Sequence'&nbsp;(for&nbsp;merging).<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Used&nbsp;to&nbsp;enrich&nbsp;schedule&nbsp;data&nbsp;with&nbsp;actual&nbsp;performance&nbsp;metrics.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;latest_schedule_trip_master_path&nbsp;(Optional[str]):&nbsp;Path&nbsp;to&nbsp;latest&nbsp;schedule&nbsp;trip&nbsp;master&nbsp;CSV.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Default:&nbsp;None.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Format:&nbsp;CSV&nbsp;file&nbsp;with&nbsp;updated&nbsp;schedule&nbsp;trip&nbsp;master&nbsp;(e.g.,&nbsp;cut&nbsp;routes).<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Used&nbsp;to&nbsp;merge&nbsp;updates&nbsp;and&nbsp;new&nbsp;trips&nbsp;with&nbsp;base&nbsp;schedule&nbsp;data.<br>
+&nbsp;<br>
+Returns:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;None<br>
+&nbsp;<br>
+Example:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;integrator&nbsp;=&nbsp;<a href="#ScheduleTripIntegrator">ScheduleTripIntegrator</a>(<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;schedule_trip_master=processed_data,<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;actual_trips_path="Data/actual_trips.csv",<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;latest_schedule_trip_master_path="Data/latest_master.csv"<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;)</tt></dd></dl>
+
+<dl><dt><a name="ScheduleTripIntegrator-add_depot_schedule_info"><strong>add_depot_schedule_info</strong></a>(self, form4_df: pandas.core.frame.DataFrame) -&gt; pandas.core.frame.DataFrame</dt><dd><tt>Add&nbsp;depot&nbsp;and&nbsp;schedule&nbsp;type&nbsp;information&nbsp;from&nbsp;Form&nbsp;IV&nbsp;data.<br>
+&nbsp;<br>
+Merges&nbsp;depot&nbsp;and&nbsp;schedule&nbsp;type&nbsp;information&nbsp;from&nbsp;Active&nbsp;Form&nbsp;IV&nbsp;with<br>
+schedule&nbsp;trip&nbsp;master&nbsp;data.&nbsp;This&nbsp;enriches&nbsp;trip&nbsp;data&nbsp;with&nbsp;depot&nbsp;assignment<br>
+and&nbsp;schedule&nbsp;type&nbsp;classification.<br>
+&nbsp;<br>
+Args:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;form4_df&nbsp;(pd.DataFrame):&nbsp;Form&nbsp;IV&nbsp;DataFrame.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Required&nbsp;columns:&nbsp;'Schedule&nbsp;No',&nbsp;'Depot',&nbsp;'Schedule&nbsp;Type'.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Typically&nbsp;output&nbsp;from&nbsp;Active&nbsp;Form&nbsp;IV&nbsp;filtering.<br>
+&nbsp;<br>
+Returns:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;pd.DataFrame:&nbsp;DataFrame&nbsp;with&nbsp;depot&nbsp;and&nbsp;schedule&nbsp;type&nbsp;added.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;New&nbsp;columns:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;'Depot':&nbsp;Depot&nbsp;name&nbsp;(str,&nbsp;e.g.,&nbsp;'Depot-08')<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;'Schedule&nbsp;Type':&nbsp;Schedule&nbsp;type&nbsp;(str,&nbsp;e.g.,&nbsp;'Day&nbsp;Out')<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Merged&nbsp;on&nbsp;'Schedule&nbsp;Number'&nbsp;(left&nbsp;join).<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Missing&nbsp;values:&nbsp;NaN&nbsp;if&nbsp;schedule&nbsp;not&nbsp;found&nbsp;in&nbsp;Form&nbsp;IV.<br>
+&nbsp;<br>
+Raises:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;ValueError:&nbsp;If&nbsp;schedule&nbsp;trip&nbsp;master&nbsp;not&nbsp;available.<br>
+&nbsp;<br>
+Example:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;integrator&nbsp;=&nbsp;<a href="#ScheduleTripIntegrator">ScheduleTripIntegrator</a>(schedule_trip_master=trip_data)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;form4_df&nbsp;=&nbsp;preprocessor.filter_by_depot_and_schedule_type(...)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;enriched&nbsp;=&nbsp;integrator.<a href="#ScheduleTripIntegrator-add_depot_schedule_info">add_depot_schedule_info</a>(form4_df)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(f"Added&nbsp;depot&nbsp;info&nbsp;to&nbsp;{enriched['Depot'].notna().sum()}&nbsp;trips")<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(f"Depot&nbsp;distribution:")<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(enriched['Depot'].value_counts())</tt></dd></dl>
+
+<dl><dt><a name="ScheduleTripIntegrator-classify_schedules_by_dedication"><strong>classify_schedules_by_dedication</strong></a>(self, trip_df: pandas.core.frame.DataFrame, route_prefix: str, depot_keywords: Optional[List[str]] = None) -&gt; Tuple[pandas.core.frame.DataFrame, pandas.core.frame.DataFrame, pandas.core.frame.DataFrame]</dt><dd><tt>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Classify&nbsp;schedules&nbsp;into&nbsp;dedicated&nbsp;and&nbsp;non-dedicated&nbsp;based&nbsp;on&nbsp;route&nbsp;prefix.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;A&nbsp;schedule&nbsp;is&nbsp;classified&nbsp;as:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;Dedicated:&nbsp;All&nbsp;routes&nbsp;served&nbsp;by&nbsp;the&nbsp;schedule&nbsp;start&nbsp;with&nbsp;route_prefix<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;Non-Dedicated:&nbsp;Schedule&nbsp;serves&nbsp;routes&nbsp;starting&nbsp;with&nbsp;route_prefix&nbsp;AND&nbsp;other&nbsp;routes<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;Unexpected:&nbsp;Schedule&nbsp;doesn't&nbsp;serve&nbsp;any&nbsp;routes&nbsp;starting&nbsp;with&nbsp;route_prefix<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Depot&nbsp;pullout/pullin&nbsp;trips&nbsp;can&nbsp;be&nbsp;excluded&nbsp;from&nbsp;classification&nbsp;using&nbsp;depot_keywords.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Args:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;trip_df&nbsp;(pd.DataFrame):&nbsp;Trip&nbsp;DataFrame&nbsp;to&nbsp;classify.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Required&nbsp;columns:&nbsp;'Schedule&nbsp;Number',&nbsp;'Route&nbsp;Number'.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Optional&nbsp;columns:&nbsp;'Depot&nbsp;Identifier',&nbsp;'Start&nbsp;Bus&nbsp;Stop&nbsp;ID',&nbsp;'End&nbsp;Bus&nbsp;Stop&nbsp;ID'.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;route_prefix&nbsp;(str):&nbsp;Route&nbsp;prefix&nbsp;to&nbsp;classify&nbsp;by.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Examples:&nbsp;'K-2',&nbsp;'221',&nbsp;'HSS'.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Classification&nbsp;checks&nbsp;if&nbsp;routes&nbsp;served&nbsp;start&nbsp;with&nbsp;this&nbsp;prefix.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;depot_keywords&nbsp;(Optional[List[str]]):&nbsp;List&nbsp;of&nbsp;depot&nbsp;keywords&nbsp;to&nbsp;exclude&nbsp;from&nbsp;classification.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Default:&nbsp;None.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Examples:&nbsp;['D8',&nbsp;'F8']&nbsp;for&nbsp;Depot-08.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;If&nbsp;depot_keywords&nbsp;provided&nbsp;AND&nbsp;'Depot&nbsp;Identifier'&nbsp;in&nbsp;trip_df:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;Depot&nbsp;trips&nbsp;matching&nbsp;keywords&nbsp;are&nbsp;excluded&nbsp;from&nbsp;route&nbsp;analysis<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;Helps&nbsp;focus&nbsp;on&nbsp;revenue&nbsp;trips&nbsp;vs&nbsp;depot&nbsp;operations<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Pattern&nbsp;matching:&nbsp;Checks&nbsp;Route&nbsp;Number,&nbsp;Start&nbsp;Bus&nbsp;Stop&nbsp;ID,&nbsp;End&nbsp;Bus&nbsp;Stop&nbsp;ID<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Returns:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Tuple[pd.DataFrame,&nbsp;pd.DataFrame,&nbsp;pd.DataFrame]:&nbsp;Tuple&nbsp;of:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;dedicated_df:&nbsp;DataFrame&nbsp;with&nbsp;trips&nbsp;from&nbsp;dedicated&nbsp;schedules.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Contains&nbsp;only&nbsp;schedules&nbsp;where&nbsp;ALL&nbsp;routes&nbsp;served&nbsp;start&nbsp;with&nbsp;route_prefix.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;non_dedicated_df:&nbsp;DataFrame&nbsp;with&nbsp;trips&nbsp;from&nbsp;non-dedicated&nbsp;schedules.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Contains&nbsp;schedules&nbsp;serving&nbsp;route_prefix&nbsp;routes&nbsp;AND&nbsp;other&nbsp;routes.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;summary_df:&nbsp;DataFrame&nbsp;with&nbsp;classification&nbsp;summary.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Columns:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;'Schedule&nbsp;Number':&nbsp;Schedule&nbsp;identifier<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;'Depot':&nbsp;Depot&nbsp;name&nbsp;(or&nbsp;'Unknown')<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;'Routes&nbsp;Served':&nbsp;Comma-separated&nbsp;list&nbsp;of&nbsp;routes&nbsp;served<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;'Classification':&nbsp;'Dedicated',&nbsp;'Non-Dedicated',&nbsp;or&nbsp;'Unexpected'<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Example:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;integrator&nbsp;=&nbsp;<a href="#ScheduleTripIntegrator">ScheduleTripIntegrator</a>(schedule_trip_master=trip_data)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;dedicated,&nbsp;non_dedicated,&nbsp;summary&nbsp;=&nbsp;integrator.<a href="#ScheduleTripIntegrator-classify_schedules_by_dedication">classify_schedules_by_dedication</a>(<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;trip_df=processed_data,<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;route_prefix="K-2",<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;depot_keywords=None<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(f"Dedicated&nbsp;schedules:&nbsp;{len(dedicated)}")<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(f"Non-dedicated&nbsp;schedules:&nbsp;{len(non_dedicated)}")<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print("<br>
+Classification&nbsp;Summary:")<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(summary.head(10))<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;#&nbsp;Filter&nbsp;by&nbsp;depot<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;depot_keywords&nbsp;=&nbsp;['D8']&nbsp;&nbsp;#&nbsp;For&nbsp;Depot-08<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;dedicated_depot,&nbsp;non_dedicated_depot,&nbsp;summary_depot&nbsp;=&nbsp;integrator.<a href="#ScheduleTripIntegrator-classify_schedules_by_dedication">classify_schedules_by_dedication</a>(<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;trip_df=processed_data,<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;route_prefix="K-2",<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;depot_keywords=depot_keywords<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;)</tt></dd></dl>
+
+<dl><dt><a name="ScheduleTripIntegrator-create_updated_schedule_trip_master"><strong>create_updated_schedule_trip_master</strong></a>(self) -&gt; pandas.core.frame.DataFrame</dt><dd><tt>Create&nbsp;updated&nbsp;schedule&nbsp;trip&nbsp;master&nbsp;by&nbsp;merging&nbsp;new&nbsp;trips&nbsp;and&nbsp;updating&nbsp;location&nbsp;columns.<br>
+&nbsp;<br>
+Merges&nbsp;the&nbsp;latest&nbsp;schedule&nbsp;trip&nbsp;master&nbsp;with&nbsp;the&nbsp;base&nbsp;schedule&nbsp;trip&nbsp;master:<br>
+1.&nbsp;Identifies&nbsp;trips&nbsp;in&nbsp;base&nbsp;but&nbsp;not&nbsp;in&nbsp;latest&nbsp;(to&nbsp;preserve)<br>
+2.&nbsp;Updates&nbsp;location&nbsp;columns&nbsp;(lat/lon)&nbsp;from&nbsp;base&nbsp;to&nbsp;latest<br>
+3.&nbsp;Appends&nbsp;missing&nbsp;trips&nbsp;from&nbsp;base&nbsp;to&nbsp;latest<br>
+4.&nbsp;Creates&nbsp;unified&nbsp;updated&nbsp;master<br>
+&nbsp;<br>
+Uses&nbsp;unique_id&nbsp;based&nbsp;on:&nbsp;Schedule&nbsp;Number&nbsp;+&nbsp;Trip&nbsp;Sequence&nbsp;+&nbsp;Route&nbsp;Number&nbsp;+<br>
+Direction&nbsp;+&nbsp;Start&nbsp;Time&nbsp;+&nbsp;End&nbsp;Time.<br>
+&nbsp;<br>
+Args:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;None<br>
+&nbsp;<br>
+Returns:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;pd.DataFrame:&nbsp;Updated&nbsp;schedule&nbsp;trip&nbsp;master&nbsp;DataFrame.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Contains:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;All&nbsp;trips&nbsp;from&nbsp;latest&nbsp;schedule&nbsp;trip&nbsp;master<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;Missing&nbsp;trips&nbsp;from&nbsp;base&nbsp;schedule&nbsp;trip&nbsp;master<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;Merged&nbsp;location&nbsp;columns&nbsp;(lat/lon)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;Standardized&nbsp;Route&nbsp;Number&nbsp;and&nbsp;Direction&nbsp;columns<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Columns:&nbsp;All&nbsp;columns&nbsp;from&nbsp;both&nbsp;DataFrames&nbsp;(aligned).<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Rows:&nbsp;Combined&nbsp;trips&nbsp;from&nbsp;both&nbsp;sources.<br>
+&nbsp;<br>
+Raises:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;ValueError:&nbsp;If&nbsp;latest&nbsp;schedule&nbsp;trip&nbsp;master&nbsp;not&nbsp;loaded.<br>
+&nbsp;<br>
+Note:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;Text&nbsp;columns&nbsp;('Route&nbsp;Number',&nbsp;'Direction')&nbsp;are&nbsp;standardized&nbsp;(uppercase,&nbsp;stripped)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;Duplicates&nbsp;are&nbsp;removed&nbsp;before&nbsp;merging<br>
+&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;Location&nbsp;columns&nbsp;are&nbsp;merged:&nbsp;latest&nbsp;values&nbsp;preferred,&nbsp;base&nbsp;values&nbsp;as&nbsp;fallback<br>
+&nbsp;<br>
+Example:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;integrator&nbsp;=&nbsp;<a href="#ScheduleTripIntegrator">ScheduleTripIntegrator</a>(<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;schedule_trip_master=base_data,<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;latest_schedule_trip_master_path="Data/latest_master.csv"<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;integrator.<a href="#ScheduleTripIntegrator-load_latest_schedule_trip_master">load_latest_schedule_trip_master</a>()<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;updated&nbsp;=&nbsp;integrator.<a href="#ScheduleTripIntegrator-create_updated_schedule_trip_master">create_updated_schedule_trip_master</a>()<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(f"Updated&nbsp;master:&nbsp;{len(updated)}&nbsp;trips")<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(f"Base&nbsp;had:&nbsp;{len(base_data)}&nbsp;trips")<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(f"Latest&nbsp;had:&nbsp;{len(integrator.latest_schedule_trip_master)}&nbsp;trips")</tt></dd></dl>
+
+<dl><dt><a name="ScheduleTripIntegrator-get_route_schedules"><strong>get_route_schedules</strong></a>(self, trip_df: pandas.core.frame.DataFrame, route_id: str) -&gt; pandas.core.frame.DataFrame</dt><dd><tt>Get&nbsp;all&nbsp;schedules&nbsp;serving&nbsp;a&nbsp;specific&nbsp;route.<br>
+&nbsp;<br>
+Filters&nbsp;trip&nbsp;data&nbsp;to&nbsp;include&nbsp;all&nbsp;schedules&nbsp;that&nbsp;serve&nbsp;trips&nbsp;on&nbsp;routes<br>
+starting&nbsp;with&nbsp;the&nbsp;given&nbsp;route_id.&nbsp;Includes&nbsp;ALL&nbsp;trips&nbsp;from&nbsp;those&nbsp;schedules,<br>
+not&nbsp;just&nbsp;trips&nbsp;on&nbsp;the&nbsp;specified&nbsp;route.<br>
+&nbsp;<br>
+Args:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;trip_df&nbsp;(pd.DataFrame):&nbsp;Trip&nbsp;DataFrame&nbsp;to&nbsp;filter.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Required&nbsp;columns:&nbsp;'Schedule&nbsp;Number',&nbsp;'Route&nbsp;Number'.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;route_id&nbsp;(str):&nbsp;Route&nbsp;ID&nbsp;to&nbsp;filter&nbsp;by.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Examples:&nbsp;'K-2',&nbsp;'221',&nbsp;'HSS'.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Matching&nbsp;checks&nbsp;if&nbsp;Route&nbsp;Number&nbsp;starts&nbsp;with&nbsp;route_id&nbsp;(with&nbsp;variations:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;route_id,&nbsp;route_id_,&nbsp;route_id&nbsp;).<br>
+&nbsp;<br>
+Returns:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;pd.DataFrame:&nbsp;Filtered&nbsp;DataFrame&nbsp;containing&nbsp;all&nbsp;trips&nbsp;from&nbsp;schedules<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;that&nbsp;serve&nbsp;the&nbsp;specified&nbsp;route.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Columns:&nbsp;All&nbsp;columns&nbsp;from&nbsp;input&nbsp;DataFrame.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Rows:&nbsp;All&nbsp;trips&nbsp;from&nbsp;schedules&nbsp;serving&nbsp;route_id&nbsp;(including&nbsp;trips&nbsp;on&nbsp;other&nbsp;routes).<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Logic:&nbsp;If&nbsp;a&nbsp;schedule&nbsp;has&nbsp;ANY&nbsp;trip&nbsp;on&nbsp;route_id,&nbsp;ALL&nbsp;trips&nbsp;from&nbsp;that&nbsp;schedule&nbsp;are&nbsp;included.<br>
+&nbsp;<br>
+Example:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;integrator&nbsp;=&nbsp;<a href="#ScheduleTripIntegrator">ScheduleTripIntegrator</a>(schedule_trip_master=trip_data)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;k2_schedules&nbsp;=&nbsp;integrator.<a href="#ScheduleTripIntegrator-get_route_schedules">get_route_schedules</a>(trip_data,&nbsp;route_id='K-2')<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(f"Found&nbsp;{k2_schedules['Schedule&nbsp;Number'].nunique()}&nbsp;schedules&nbsp;serving&nbsp;K-2")<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(f"Total&nbsp;trips:&nbsp;{len(k2_schedules)}")<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(f"Routes&nbsp;served:&nbsp;{k2_schedules['Route&nbsp;Number'].unique()}")<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;#&nbsp;May&nbsp;include&nbsp;K-2,&nbsp;K-2A,&nbsp;and&nbsp;other&nbsp;routes&nbsp;if&nbsp;schedules&nbsp;serve&nbsp;multiple&nbsp;routes</tt></dd></dl>
+
+<dl><dt><a name="ScheduleTripIntegrator-integrate_with_actual_trips"><strong>integrate_with_actual_trips</strong></a>(self, on_columns: List[str] = None, merge_strategy: str = 'left') -&gt; pandas.core.frame.DataFrame</dt><dd><tt>Integrate&nbsp;schedule&nbsp;data&nbsp;with&nbsp;actual&nbsp;trip&nbsp;data.<br>
+&nbsp;<br>
+Merges&nbsp;schedule&nbsp;trip&nbsp;master&nbsp;with&nbsp;actual&nbsp;trips&nbsp;data&nbsp;using&nbsp;specified&nbsp;columns.<br>
+Supports&nbsp;different&nbsp;merge&nbsp;strategies&nbsp;(left,&nbsp;right,&nbsp;inner,&nbsp;outer).<br>
+Automatically&nbsp;handles&nbsp;missing&nbsp;columns&nbsp;and&nbsp;uses&nbsp;available&nbsp;common&nbsp;columns.<br>
+&nbsp;<br>
+Args:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;on_columns&nbsp;(Optional[List[str]]):&nbsp;List&nbsp;of&nbsp;columns&nbsp;to&nbsp;merge&nbsp;on.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Default:&nbsp;['Schedule&nbsp;Number',&nbsp;'Trip&nbsp;Sequence'].<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Both&nbsp;DataFrames&nbsp;must&nbsp;contain&nbsp;these&nbsp;columns&nbsp;for&nbsp;successful&nbsp;merge.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;If&nbsp;columns&nbsp;missing,&nbsp;function&nbsp;attempts&nbsp;to&nbsp;use&nbsp;available&nbsp;common&nbsp;columns.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;merge_strategy&nbsp;(str):&nbsp;Merge&nbsp;strategy&nbsp;to&nbsp;use.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Default:&nbsp;'left'.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Options:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;'left':&nbsp;Keep&nbsp;all&nbsp;rows&nbsp;from&nbsp;schedule_trip_master<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;'right':&nbsp;Keep&nbsp;all&nbsp;rows&nbsp;from&nbsp;actual_trips<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;'inner':&nbsp;Keep&nbsp;only&nbsp;matching&nbsp;rows<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;'outer':&nbsp;Keep&nbsp;all&nbsp;rows&nbsp;from&nbsp;both&nbsp;DataFrames<br>
+&nbsp;<br>
+Returns:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;pd.DataFrame:&nbsp;Integrated&nbsp;DataFrame&nbsp;containing&nbsp;merged&nbsp;data.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Columns:&nbsp;All&nbsp;columns&nbsp;from&nbsp;both&nbsp;DataFrames.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Column&nbsp;suffixes:&nbsp;'_schedule'&nbsp;for&nbsp;schedule&nbsp;columns,&nbsp;'_actual'&nbsp;for&nbsp;actual&nbsp;columns<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;(when&nbsp;duplicate&nbsp;column&nbsp;names&nbsp;exist).<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Rows:&nbsp;Determined&nbsp;by&nbsp;merge_strategy.<br>
+&nbsp;<br>
+Raises:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;ValueError:&nbsp;If&nbsp;actual&nbsp;trips&nbsp;data&nbsp;not&nbsp;loaded.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;ValueError:&nbsp;If&nbsp;no&nbsp;common&nbsp;columns&nbsp;found&nbsp;for&nbsp;merging.<br>
+&nbsp;<br>
+Note:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;Missing&nbsp;columns&nbsp;are&nbsp;logged&nbsp;as&nbsp;warnings<br>
+&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;If&nbsp;on_columns&nbsp;not&nbsp;available,&nbsp;function&nbsp;uses&nbsp;available&nbsp;common&nbsp;columns<br>
+&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;Duplicate&nbsp;column&nbsp;names&nbsp;get&nbsp;suffixes&nbsp;'_schedule'&nbsp;and&nbsp;'_actual'<br>
+&nbsp;<br>
+Example:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;integrator&nbsp;=&nbsp;<a href="#ScheduleTripIntegrator">ScheduleTripIntegrator</a>(<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;schedule_trip_master=processed_data,<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;actual_trips_path="Data/actual_trips.csv"<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;integrator.<a href="#ScheduleTripIntegrator-load_actual_trips">load_actual_trips</a>()<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;integrated&nbsp;=&nbsp;integrator.<a href="#ScheduleTripIntegrator-integrate_with_actual_trips">integrate_with_actual_trips</a>(<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;on_columns=['Schedule&nbsp;Number',&nbsp;'Trip&nbsp;Sequence'],<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;merge_strategy='left'<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(f"Integrated&nbsp;{len(integrated)}&nbsp;records")<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(f"Columns:&nbsp;{integrated.columns.tolist()}")<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;#&nbsp;Access&nbsp;merged&nbsp;columns<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;if&nbsp;'duration_schedule'&nbsp;in&nbsp;integrated.columns:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;print("Schedule&nbsp;duration&nbsp;available")<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;if&nbsp;'duration_actual'&nbsp;in&nbsp;integrated.columns:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;print("Actual&nbsp;duration&nbsp;available")</tt></dd></dl>
+
+<dl><dt><a name="ScheduleTripIntegrator-load_actual_trips"><strong>load_actual_trips</strong></a>(self) -&gt; None</dt><dd><tt>Load&nbsp;actual&nbsp;trips&nbsp;data&nbsp;from&nbsp;CSV&nbsp;file.<br>
+&nbsp;<br>
+Loads&nbsp;actual&nbsp;trip&nbsp;data&nbsp;from&nbsp;the&nbsp;configured&nbsp;path.&nbsp;This&nbsp;data&nbsp;typically&nbsp;contains<br>
+real&nbsp;trip&nbsp;durations,&nbsp;speeds,&nbsp;distances,&nbsp;and&nbsp;other&nbsp;performance&nbsp;metrics&nbsp;that<br>
+can&nbsp;be&nbsp;merged&nbsp;with&nbsp;schedule&nbsp;data.<br>
+&nbsp;<br>
+Args:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;None<br>
+&nbsp;<br>
+Returns:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;None<br>
+&nbsp;<br>
+Raises:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;FileNotFoundError:&nbsp;If&nbsp;actual_trips_path&nbsp;is&nbsp;provided&nbsp;but&nbsp;file&nbsp;not&nbsp;found.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Exception:&nbsp;If&nbsp;CSV&nbsp;reading&nbsp;fails.<br>
+&nbsp;<br>
+Side&nbsp;Effects:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Sets&nbsp;self.<strong>actual_trips</strong>&nbsp;to&nbsp;loaded&nbsp;DataFrame.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Logs&nbsp;warning&nbsp;if&nbsp;no&nbsp;path&nbsp;provided.<br>
+&nbsp;<br>
+Example:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;integrator&nbsp;=&nbsp;<a href="#ScheduleTripIntegrator">ScheduleTripIntegrator</a>(<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;schedule_trip_master=processed_data,<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;actual_trips_path="Data/actual_trips.csv"<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;integrator.<a href="#ScheduleTripIntegrator-load_actual_trips">load_actual_trips</a>()<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(f"Loaded&nbsp;{len(integrator.actual_trips)}&nbsp;actual&nbsp;trips")</tt></dd></dl>
+
+<dl><dt><a name="ScheduleTripIntegrator-load_latest_schedule_trip_master"><strong>load_latest_schedule_trip_master</strong></a>(self) -&gt; None</dt><dd><tt>Load&nbsp;latest&nbsp;schedule&nbsp;trip&nbsp;master&nbsp;from&nbsp;CSV&nbsp;file.<br>
+&nbsp;<br>
+Loads&nbsp;the&nbsp;latest&nbsp;version&nbsp;of&nbsp;schedule&nbsp;trip&nbsp;master&nbsp;data.&nbsp;This&nbsp;is&nbsp;typically<br>
+used&nbsp;to&nbsp;merge&nbsp;updates&nbsp;(e.g.,&nbsp;new&nbsp;routes,&nbsp;cut&nbsp;routes)&nbsp;with&nbsp;the&nbsp;base&nbsp;schedule<br>
+trip&nbsp;master.<br>
+&nbsp;<br>
+Args:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;None<br>
+&nbsp;<br>
+Returns:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;None<br>
+&nbsp;<br>
+Raises:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;FileNotFoundError:&nbsp;If&nbsp;latest_schedule_trip_master_path&nbsp;is&nbsp;provided&nbsp;but&nbsp;file&nbsp;not&nbsp;found.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Exception:&nbsp;If&nbsp;CSV&nbsp;reading&nbsp;fails.<br>
+&nbsp;<br>
+Side&nbsp;Effects:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Sets&nbsp;self.<strong>latest_schedule_trip_master</strong>&nbsp;to&nbsp;loaded&nbsp;DataFrame.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Logs&nbsp;warning&nbsp;if&nbsp;no&nbsp;path&nbsp;provided.<br>
+&nbsp;<br>
+Example:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;integrator&nbsp;=&nbsp;<a href="#ScheduleTripIntegrator">ScheduleTripIntegrator</a>(<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;schedule_trip_master=processed_data,<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;latest_schedule_trip_master_path="Data/latest_master.csv"<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;integrator.<a href="#ScheduleTripIntegrator-load_latest_schedule_trip_master">load_latest_schedule_trip_master</a>()<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(f"Loaded&nbsp;{len(integrator.latest_schedule_trip_master)}&nbsp;latest&nbsp;records")</tt></dd></dl>
+
+<dl><dt><a name="ScheduleTripIntegrator-tag_full_or_cut_routes"><strong>tag_full_or_cut_routes</strong></a>(self, trip_df: pandas.core.frame.DataFrame, route_prefix: str) -&gt; pandas.core.frame.DataFrame</dt><dd><tt>Tag&nbsp;routes&nbsp;as&nbsp;Full-Route&nbsp;or&nbsp;Cut-Route&nbsp;based&nbsp;on&nbsp;route&nbsp;prefix.<br>
+&nbsp;<br>
+Classifies&nbsp;routes&nbsp;into:<br>
+-&nbsp;Full-Route:&nbsp;Route&nbsp;exactly&nbsp;matches&nbsp;route_prefix&nbsp;(e.g.,&nbsp;'K-2')<br>
+-&nbsp;Cut-Route:&nbsp;Route&nbsp;starts&nbsp;with&nbsp;route_prefix&nbsp;but&nbsp;has&nbsp;additional&nbsp;characters&nbsp;(e.g.,&nbsp;'K-2A',&nbsp;'K-2&nbsp;Exp')<br>
+-&nbsp;Other:&nbsp;Route&nbsp;doesn't&nbsp;start&nbsp;with&nbsp;route_prefix<br>
+&nbsp;<br>
+Args:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;trip_df&nbsp;(pd.DataFrame):&nbsp;Trip&nbsp;DataFrame&nbsp;to&nbsp;tag.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Required&nbsp;columns:&nbsp;'Route&nbsp;Number'.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;route_prefix&nbsp;(str):&nbsp;Route&nbsp;prefix&nbsp;to&nbsp;classify&nbsp;by.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Examples:&nbsp;'K-2',&nbsp;'221',&nbsp;'HSS'.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Matching&nbsp;is&nbsp;case-sensitive.<br>
+&nbsp;<br>
+Returns:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;pd.DataFrame:&nbsp;DataFrame&nbsp;with&nbsp;'Route&nbsp;Type'&nbsp;column&nbsp;added.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;New&nbsp;column:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;'Route&nbsp;Type':&nbsp;str,&nbsp;values:&nbsp;'Full-Route',&nbsp;'Cut-Route',&nbsp;or&nbsp;'Other'<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Classification&nbsp;logic:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;'Full-Route':&nbsp;Route&nbsp;Number&nbsp;==&nbsp;route_prefix<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;'Cut-Route':&nbsp;Route&nbsp;Number&nbsp;starts&nbsp;with&nbsp;route_prefix&nbsp;but&nbsp;!=&nbsp;route_prefix<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;'Other':&nbsp;Route&nbsp;Number&nbsp;doesn't&nbsp;start&nbsp;with&nbsp;route_prefix<br>
+&nbsp;<br>
+Example:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;integrator&nbsp;=&nbsp;<a href="#ScheduleTripIntegrator">ScheduleTripIntegrator</a>(schedule_trip_master=trip_data)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;tagged&nbsp;=&nbsp;integrator.<a href="#ScheduleTripIntegrator-tag_full_or_cut_routes">tag_full_or_cut_routes</a>(trip_data,&nbsp;route_prefix="K-2")<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print("Route&nbsp;Type&nbsp;Distribution:")<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(tagged['Route&nbsp;Type'].value_counts())<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;full_routes&nbsp;=&nbsp;tagged[tagged['Route&nbsp;Type']&nbsp;==&nbsp;'Full-Route']<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;cut_routes&nbsp;=&nbsp;tagged[tagged['Route&nbsp;Type']&nbsp;==&nbsp;'Cut-Route']<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(f"Full&nbsp;routes:&nbsp;{len(full_routes)}")<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;print(f"Cut&nbsp;routes:&nbsp;{len(cut_routes)}")</tt></dd></dl>
+
+<dl><dt><a name="ScheduleTripIntegrator-validate_integration"><strong>validate_integration</strong></a>(self) -&gt; Tuple[bool, List[str]]</dt><dd><tt>Validate&nbsp;integrated&nbsp;data&nbsp;for&nbsp;common&nbsp;data&nbsp;quality&nbsp;issues.<br>
+&nbsp;<br>
+Performs&nbsp;comprehensive&nbsp;validation&nbsp;checks:<br>
+1.&nbsp;Duplicate&nbsp;schedule-trip&nbsp;combinations<br>
+2.&nbsp;Missing&nbsp;critical&nbsp;columns<br>
+3.&nbsp;Data&nbsp;consistency&nbsp;(end&nbsp;time&nbsp;before&nbsp;start&nbsp;time)<br>
+&nbsp;<br>
+Args:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;None<br>
+&nbsp;<br>
+Returns:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;Tuple[bool,&nbsp;List[str]]:&nbsp;Tuple&nbsp;of&nbsp;(is_valid,&nbsp;list_of_issues).<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;is_valid&nbsp;(bool):&nbsp;True&nbsp;if&nbsp;no&nbsp;issues&nbsp;found,&nbsp;False&nbsp;otherwise.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;list_of_issues&nbsp;(List[str]):&nbsp;List&nbsp;of&nbsp;issue&nbsp;descriptions.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Empty&nbsp;list&nbsp;if&nbsp;validation&nbsp;passes.<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Examples:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;"5&nbsp;duplicate&nbsp;schedule-trip&nbsp;combinations&nbsp;found"<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;"Missing&nbsp;critical&nbsp;columns:&nbsp;['Schedule&nbsp;Number']"<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;"10&nbsp;trips&nbsp;have&nbsp;end&nbsp;time&nbsp;before&nbsp;start&nbsp;time"<br>
+&nbsp;<br>
+Note:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;Validation&nbsp;logs&nbsp;warnings&nbsp;for&nbsp;each&nbsp;issue&nbsp;found<br>
+&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;Returns&nbsp;True&nbsp;only&nbsp;if&nbsp;all&nbsp;checks&nbsp;pass<br>
+&nbsp;&nbsp;&nbsp;&nbsp;-&nbsp;Checks&nbsp;are&nbsp;performed&nbsp;on&nbsp;self.<strong>integrated_data</strong><br>
+&nbsp;<br>
+Example:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;integrator&nbsp;=&nbsp;<a href="#ScheduleTripIntegrator">ScheduleTripIntegrator</a>(...)<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;integrator.<a href="#ScheduleTripIntegrator-integrate_with_actual_trips">integrate_with_actual_trips</a>()<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;is_valid,&nbsp;issues&nbsp;=&nbsp;integrator.<a href="#ScheduleTripIntegrator-validate_integration">validate_integration</a>()<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&gt;&gt;&gt;&nbsp;if&nbsp;is_valid:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;print("Integration&nbsp;validation&nbsp;passed!")<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;else:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;print(f"Found&nbsp;{len(issues)}&nbsp;issues:")<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;for&nbsp;issue&nbsp;in&nbsp;issues:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;...&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;print(f"&nbsp;&nbsp;-&nbsp;{issue}")</tt></dd></dl>
+
+<hr>
+Data descriptors defined here:<br>
+<dl><dt><strong>__dict__</strong></dt>
+<dd><tt>dictionary&nbsp;for&nbsp;instance&nbsp;variables&nbsp;(if&nbsp;defined)</tt></dd>
+</dl>
+<dl><dt><strong>__weakref__</strong></dt>
+<dd><tt>list&nbsp;of&nbsp;weak&nbsp;references&nbsp;to&nbsp;the&nbsp;object&nbsp;(if&nbsp;defined)</tt></dd>
+</dl>
+</td></tr></table></td></tr></table><p>
+<table width="100%" cellspacing=0 cellpadding=2 border=0 summary="section">
+<tr bgcolor="#55aa55">
+<td colspan=3 valign=bottom>&nbsp;<br>
+<font color="#ffffff" face="helvetica, arial"><big><strong>Data</strong></big></font></td></tr>
+    
+<tr><td bgcolor="#55aa55"><tt>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</tt></td><td>&nbsp;</td>
+<td width="100%"><strong>Dict</strong> = typing.Dict<br>
+<strong>List</strong> = typing.List<br>
+<strong>Optional</strong> = typing.Optional<br>
+<strong>Set</strong> = typing.Set<br>
+<strong>Tuple</strong> = typing.Tuple<br>
+<strong>Union</strong> = typing.Union<br>
+<strong>logger</strong> = &lt;Logger data_integration_pipeline (INFO)&gt;</td></tr></table>
+</body></html>

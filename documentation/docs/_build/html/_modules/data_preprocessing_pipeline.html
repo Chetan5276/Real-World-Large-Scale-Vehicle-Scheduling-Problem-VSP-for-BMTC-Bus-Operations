@@ -1,0 +1,1114 @@
+
+<!DOCTYPE html>
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>data_preprocessing_pipeline &#8212; Transport Stack Data Pipelines 1.0.0 documentation</title>
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css" />
+    <link rel="stylesheet" type="text/css" href="../_static/classic.css" />
+    
+    <script data-url_root="../" id="documentation_options" src="../_static/documentation_options.js"></script>
+    <script src="../_static/jquery.js"></script>
+    <script src="../_static/underscore.js"></script>
+    <script src="../_static/_sphinx_javascript_frameworks_compat.js"></script>
+    <script src="../_static/doctools.js"></script>
+    
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" /> 
+  </head><body>
+    <div class="related" role="navigation" aria-label="related navigation">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="../genindex.html" title="General Index"
+             accesskey="I">index</a></li>
+        <li class="right" >
+          <a href="../py-modindex.html" title="Python Module Index"
+             >modules</a> |</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Transport Stack Data Pipelines 1.0.0 documentation</a> &#187;</li>
+          <li class="nav-item nav-item-1"><a href="index.html" accesskey="U">Module code</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">data_preprocessing_pipeline</a></li> 
+      </ul>
+    </div>  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          <div class="body" role="main">
+            
+  <h1>Source code for data_preprocessing_pipeline</h1><div class="highlight"><pre>
+<span></span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">Data Preprocessing Pipeline for Schedule and Trip Data.</span>
+
+<span class="sd">This module provides a comprehensive pipeline for:</span>
+<span class="sd">- Loading and cleaning schedule data (Active Form IV)</span>
+<span class="sd">- Loading GTFS data and generating Schedule Trip Master from GTFS files</span>
+<span class="sd">- Filtering by depot, schedule type, route</span>
+<span class="sd">- Adding location information (lat/lon) from GTFS stops</span>
+<span class="sd">- Handling missing data</span>
+<span class="sd">- Time data preparation</span>
+<span class="sd">- Data validation and quality checks</span>
+
+<span class="sd">Example:</span>
+<span class="sd">    &gt;&gt;&gt; from data_preprocessing_pipeline import ScheduleDataPreprocessor</span>
+<span class="sd">    &gt;&gt;&gt; </span>
+<span class="sd">    &gt;&gt;&gt; preprocessor = ScheduleDataPreprocessor(</span>
+<span class="sd">    ...     active_form4_path=&quot;path/to/Active Form IV.xlsx&quot;,</span>
+<span class="sd">    ...     gtfs_routes_path=&quot;path/to/GTFS/routes.txt&quot;,</span>
+<span class="sd">    ...     gtfs_trips_path=&quot;path/to/GTFS/trips.txt&quot;,</span>
+<span class="sd">    ...     gtfs_stop_times_path=&quot;path/to/GTFS/stop_times.txt&quot;,</span>
+<span class="sd">    ...     gtfs_stops_path=&quot;path/to/GTFS/stops.txt&quot;</span>
+<span class="sd">    ... )</span>
+<span class="sd">    &gt;&gt;&gt; </span>
+<span class="sd">    &gt;&gt;&gt; processed_data = preprocessor.process_complete(</span>
+<span class="sd">    ...     depot_list=[&quot;Depot-08&quot;, &quot;Depot-17&quot;],</span>
+<span class="sd">    ...     schedule_types=[&quot;Day Out&quot;],</span>
+<span class="sd">    ...     route_prefix=&quot;K-2&quot;</span>
+<span class="sd">    ... )</span>
+<span class="sd">&quot;&quot;&quot;</span>
+
+<span class="kn">import</span> <span class="nn">pandas</span> <span class="k">as</span> <span class="nn">pd</span>
+<span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
+<span class="kn">from</span> <span class="nn">typing</span> <span class="kn">import</span> <span class="n">List</span><span class="p">,</span> <span class="n">Dict</span><span class="p">,</span> <span class="n">Set</span><span class="p">,</span> <span class="n">Tuple</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Union</span>
+<span class="kn">from</span> <span class="nn">pathlib</span> <span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">import</span> <span class="nn">logging</span>
+<span class="kn">from</span> <span class="nn">datetime</span> <span class="kn">import</span> <span class="n">datetime</span>
+
+<span class="c1"># Configure logging</span>
+<span class="n">logging</span><span class="o">.</span><span class="n">basicConfig</span><span class="p">(</span>
+    <span class="n">level</span><span class="o">=</span><span class="n">logging</span><span class="o">.</span><span class="n">INFO</span><span class="p">,</span>
+    <span class="nb">format</span><span class="o">=</span><span class="s1">&#39;</span><span class="si">%(asctime)s</span><span class="s1"> - </span><span class="si">%(name)s</span><span class="s1"> - </span><span class="si">%(levelname)s</span><span class="s1"> - </span><span class="si">%(message)s</span><span class="s1">&#39;</span>
+<span class="p">)</span>
+<span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="ScheduleDataPreprocessor"><a class="viewcode-back" href="../preprocessing.html#data_preprocessing_pipeline.ScheduleDataPreprocessor">[docs]</a><span class="k">class</span> <span class="nc">ScheduleDataPreprocessor</span><span class="p">:</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Preprocessor for schedule data from Active Form IV and Schedule Trip Master.</span>
+<span class="sd">    </span>
+<span class="sd">    This class handles the complete data preprocessing workflow including:</span>
+<span class="sd">    - Loading data from multiple sources (Excel, CSV)</span>
+<span class="sd">    - Cleaning and filtering data</span>
+<span class="sd">    - Adding location information</span>
+<span class="sd">    - Preparing time data</span>
+<span class="sd">    - Quality validation</span>
+<span class="sd">    </span>
+<span class="sd">    Attributes:</span>
+<span class="sd">        active_form4 (pd.DataFrame): Active Form IV data after loading</span>
+<span class="sd">        schedule_trip_master (pd.DataFrame): Schedule Trip Master data generated from GTFS</span>
+<span class="sd">        routes (pd.DataFrame): GTFS routes data after loading</span>
+<span class="sd">        trips (pd.DataFrame): GTFS trips data after loading</span>
+<span class="sd">        stop_times (pd.DataFrame): GTFS stop_times data after loading</span>
+<span class="sd">        stops (pd.DataFrame): GTFS stops data after loading</span>
+<span class="sd">    </span>
+<span class="sd">        Example:</span>
+<span class="sd">            &gt;&gt;&gt; preprocessor = ScheduleDataPreprocessor(</span>
+<span class="sd">            ...     active_form4_path=&quot;Data/BMTC/Active Form IV (3).xlsx&quot;,</span>
+<span class="sd">            ...     gtfs_routes_path=&quot;Data/GTFS/routes.txt&quot;,</span>
+<span class="sd">            ...     gtfs_trips_path=&quot;Data/GTFS/trips.txt&quot;,</span>
+<span class="sd">            ...     gtfs_stop_times_path=&quot;Data/GTFS/stop_times.txt&quot;,</span>
+<span class="sd">            ...     gtfs_stops_path=&quot;Data/GTFS/stops.txt&quot;</span>
+<span class="sd">            ... )</span>
+<span class="sd">            &gt;&gt;&gt; </span>
+<span class="sd">            &gt;&gt;&gt; # Run complete preprocessing</span>
+<span class="sd">            &gt;&gt;&gt; processed_data = preprocessor.process_complete(</span>
+<span class="sd">            ...     depot_list=[&quot;Depot-08&quot;, &quot;Depot-17&quot;, &quot;Depot-26&quot;],</span>
+<span class="sd">            ...     schedule_types=[&quot;Day Out&quot;],</span>
+<span class="sd">            ...     route_prefix=&quot;K-2&quot;,</span>
+<span class="sd">            ...     remove_missing_coords=True</span>
+<span class="sd">            ... )</span>
+<span class="sd">            &gt;&gt;&gt; </span>
+<span class="sd">            &gt;&gt;&gt; print(f&quot;Processed {len(processed_data)} trips&quot;)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    
+<div class="viewcode-block" id="ScheduleDataPreprocessor.__init__"><a class="viewcode-back" href="../preprocessing.html#data_preprocessing_pipeline.ScheduleDataPreprocessor.__init__">[docs]</a>    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> 
+                 <span class="n">active_form4_path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+                 <span class="n">gtfs_routes_path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+                 <span class="n">gtfs_trips_path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+                 <span class="n">gtfs_stop_times_path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+                 <span class="n">gtfs_stops_path</span><span class="p">:</span> <span class="nb">str</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Initialize the Schedule Data Preprocessor.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            active_form4_path (str): Path to Active Form IV Excel file.</span>
+<span class="sd">                Expected format: Excel file with header starting at row 8 (skiprows=7).</span>
+<span class="sd">                Required columns: &#39;Schedule No&#39;, &#39;Depot&#39;, &#39;Schedule Type&#39;, &#39;End Date&#39;.</span>
+<span class="sd">            </span>
+<span class="sd">            gtfs_routes_path (str): Path to GTFS routes.txt file.</span>
+<span class="sd">                Required columns: &#39;route_id&#39;, &#39;route_short_name&#39;.</span>
+<span class="sd">            </span>
+<span class="sd">            gtfs_trips_path (str): Path to GTFS trips.txt file.</span>
+<span class="sd">                Required columns: &#39;route_id&#39;, &#39;trip_id&#39;, &#39;direction_id&#39;.</span>
+<span class="sd">            </span>
+<span class="sd">            gtfs_stop_times_path (str): Path to GTFS stop_times.txt file.</span>
+<span class="sd">                Required columns: &#39;trip_id&#39;, &#39;stop_id&#39;, &#39;stop_sequence&#39;, &#39;departure_time&#39;, &#39;arrival_time&#39;.</span>
+<span class="sd">            </span>
+<span class="sd">            gtfs_stops_path (str): Path to GTFS stops.txt file.</span>
+<span class="sd">                Required columns: &#39;stop_id&#39;, &#39;stop_code&#39;, &#39;stop_lat&#39;, &#39;stop_lon&#39;.</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            None</span>
+<span class="sd">        </span>
+<span class="sd">        Raises:</span>
+<span class="sd">            FileNotFoundError: If any of the required files are not found.</span>
+<span class="sd">            ValueError: If file formats are unsupported.</span>
+<span class="sd">        </span>
+<span class="sd">        Example:</span>
+<span class="sd">            &gt;&gt;&gt; preprocessor = ScheduleDataPreprocessor(</span>
+<span class="sd">            ...     active_form4_path=&quot;/path/to/Active Form IV.xlsx&quot;,</span>
+<span class="sd">            ...     gtfs_routes_path=&quot;/path/to/GTFS/routes.txt&quot;,</span>
+<span class="sd">            ...     gtfs_trips_path=&quot;/path/to/GTFS/trips.txt&quot;,</span>
+<span class="sd">            ...     gtfs_stop_times_path=&quot;/path/to/GTFS/stop_times.txt&quot;,</span>
+<span class="sd">            ...     gtfs_stops_path=&quot;/path/to/GTFS/stops.txt&quot;</span>
+<span class="sd">            ... )</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">active_form4_path</span> <span class="o">=</span> <span class="n">active_form4_path</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">gtfs_routes_path</span> <span class="o">=</span> <span class="n">gtfs_routes_path</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">gtfs_trips_path</span> <span class="o">=</span> <span class="n">gtfs_trips_path</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">gtfs_stop_times_path</span> <span class="o">=</span> <span class="n">gtfs_stop_times_path</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">gtfs_stops_path</span> <span class="o">=</span> <span class="n">gtfs_stops_path</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">active_form4</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">schedule_trip_master</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">routes</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">trips</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">stop_times</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">stops</span> <span class="o">=</span> <span class="kc">None</span></div>
+
+<div class="viewcode-block" id="ScheduleDataPreprocessor.generate_schedule_trip_master_from_gtfs"><a class="viewcode-back" href="../preprocessing.html#data_preprocessing_pipeline.ScheduleDataPreprocessor.generate_schedule_trip_master_from_gtfs">[docs]</a>    <span class="k">def</span> <span class="nf">generate_schedule_trip_master_from_gtfs</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Generate schedule_trip_master DataFrame from GTFS data.</span>
+<span class="sd">        </span>
+<span class="sd">        This function extracts schedule and trip information from GTFS files:</span>
+<span class="sd">        - Merges trips with route names</span>
+<span class="sd">        - Identifies start and end stops for each trip</span>
+<span class="sd">        - Extracts schedule number and trip sequence from trip_id</span>
+<span class="sd">        - Infers direction from direction_id or route/trip identifiers</span>
+<span class="sd">        - Adds stop coordinates (lat/lon) for start and end stops</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            None</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            pd.DataFrame: Schedule Trip Master DataFrame with columns:</span>
+<span class="sd">                - Schedule Number: Extracted from trip_id (pattern: &quot;Schedule_TripSeq&quot;)</span>
+<span class="sd">                - Trip Sequence: Extracted from trip_id</span>
+<span class="sd">                - Route Number: Route short name from routes.txt</span>
+<span class="sd">                - Direction: Inferred from direction_id or route/trip identifiers (&#39;UP&#39;, &#39;Down&#39;, &#39;Unknown&#39;)</span>
+<span class="sd">                - Start Bus Stop ID: Stop code of first stop</span>
+<span class="sd">                - Start Time: Departure time from first stop</span>
+<span class="sd">                - End Bus Stop ID: Stop code of last stop</span>
+<span class="sd">                - End Time: Arrival time at last stop</span>
+<span class="sd">                - start_lat: Latitude of start stop</span>
+<span class="sd">                - start_lon: Longitude of start stop</span>
+<span class="sd">                - end_lat: Latitude of end stop</span>
+<span class="sd">                - end_lon: Longitude of end stop</span>
+<span class="sd">        </span>
+<span class="sd">        Raises:</span>
+<span class="sd">            ValueError: If GTFS data is not loaded.</span>
+<span class="sd">        </span>
+<span class="sd">        Example:</span>
+<span class="sd">            &gt;&gt;&gt; preprocessor = ScheduleDataPreprocessor(...)</span>
+<span class="sd">            &gt;&gt;&gt; preprocessor.load_data()</span>
+<span class="sd">            &gt;&gt;&gt; schedule_trip_master = preprocessor.generate_schedule_trip_master_from_gtfs()</span>
+<span class="sd">            &gt;&gt;&gt; print(f&quot;Generated {len(schedule_trip_master)} trips&quot;)</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">routes</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">trips</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">stop_times</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">stops</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;GTFS data not loaded. Call load_data() first.&quot;</span><span class="p">)</span>
+        
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Generating schedule_trip_master from GTFS data...&quot;</span><span class="p">)</span>
+        
+        <span class="c1"># Precompute lookups for performance</span>
+        <span class="n">stops_lookup</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">stops</span><span class="o">.</span><span class="n">set_index</span><span class="p">(</span><span class="s1">&#39;stop_id&#39;</span><span class="p">)[[</span><span class="s1">&#39;stop_code&#39;</span><span class="p">,</span> <span class="s1">&#39;stop_lat&#39;</span><span class="p">,</span> <span class="s1">&#39;stop_lon&#39;</span><span class="p">]]</span>
+        <span class="n">routes_lookup</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">routes</span><span class="o">.</span><span class="n">set_index</span><span class="p">(</span><span class="s1">&#39;route_id&#39;</span><span class="p">)[</span><span class="s1">&#39;route_short_name&#39;</span><span class="p">]</span>
+        
+        <span class="c1"># Merge trips with route names</span>
+        <span class="n">trips</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">trips</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        <span class="n">trips</span><span class="p">[</span><span class="s1">&#39;route_short_name&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">trips</span><span class="p">[</span><span class="s1">&#39;route_id&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">routes_lookup</span><span class="p">)</span>
+        
+        <span class="c1"># Sort stop_times for group operations</span>
+        <span class="n">stop_times</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">stop_times</span><span class="o">.</span><span class="n">sort_values</span><span class="p">([</span><span class="s1">&#39;trip_id&#39;</span><span class="p">,</span> <span class="s1">&#39;stop_sequence&#39;</span><span class="p">])</span>
+        
+        <span class="c1"># Compute start and end stops per trip</span>
+        <span class="n">first_stops</span> <span class="o">=</span> <span class="n">stop_times</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="s1">&#39;trip_id&#39;</span><span class="p">)</span><span class="o">.</span><span class="n">first</span><span class="p">()</span><span class="o">.</span><span class="n">reset_index</span><span class="p">()</span>
+        <span class="n">last_stops</span> <span class="o">=</span> <span class="n">stop_times</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="s1">&#39;trip_id&#39;</span><span class="p">)</span><span class="o">.</span><span class="n">last</span><span class="p">()</span><span class="o">.</span><span class="n">reset_index</span><span class="p">()</span>
+        
+        <span class="c1"># Merge first/last stop info into trips</span>
+        <span class="n">merged</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">trips</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span><span class="n">first_stops</span><span class="p">,</span> <span class="n">on</span><span class="o">=</span><span class="s1">&#39;trip_id&#39;</span><span class="p">,</span> <span class="n">suffixes</span><span class="o">=</span><span class="p">(</span><span class="s1">&#39;&#39;</span><span class="p">,</span> <span class="s1">&#39;_start&#39;</span><span class="p">))</span>
+                 <span class="o">.</span><span class="n">merge</span><span class="p">(</span><span class="n">last_stops</span><span class="p">,</span> <span class="n">on</span><span class="o">=</span><span class="s1">&#39;trip_id&#39;</span><span class="p">,</span> <span class="n">suffixes</span><span class="o">=</span><span class="p">(</span><span class="s1">&#39;&#39;</span><span class="p">,</span> <span class="s1">&#39;_end&#39;</span><span class="p">))</span>
+        <span class="p">)</span>
+        
+        <span class="c1"># Extract schedule and trip sequence from trip_id (pattern: &quot;Schedule_TripSeq&quot;)</span>
+        <span class="n">merged</span><span class="p">[</span><span class="s1">&#39;Schedule Number&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">merged</span><span class="p">[</span><span class="s1">&#39;trip_id&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s1">&#39;_&#39;</span><span class="p">)</span><span class="o">.</span><span class="n">str</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">merged</span><span class="p">[</span><span class="s1">&#39;Trip Sequence&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">merged</span><span class="p">[</span><span class="s1">&#39;trip_id&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s1">&#39;_&#39;</span><span class="p">)</span><span class="o">.</span><span class="n">str</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span>
+        
+        <span class="c1"># Infer direction (robust)</span>
+        <span class="k">def</span> <span class="nf">infer_direction</span><span class="p">(</span><span class="n">row</span><span class="p">):</span>
+            <span class="k">if</span> <span class="s1">&#39;direction_id&#39;</span> <span class="ow">in</span> <span class="n">row</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">pd</span><span class="o">.</span><span class="n">isna</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s1">&#39;direction_id&#39;</span><span class="p">]):</span>
+                <span class="k">return</span> <span class="s1">&#39;UP&#39;</span> <span class="k">if</span> <span class="n">row</span><span class="p">[</span><span class="s1">&#39;direction_id&#39;</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="s1">&#39;Down&#39;</span>
+            <span class="n">r</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s1">&#39;route_id&#39;</span><span class="p">])</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s1">&#39;trip_id&#39;</span><span class="p">])</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span>
+            <span class="k">if</span> <span class="s1">&#39;UP&#39;</span> <span class="ow">in</span> <span class="n">r</span><span class="p">:</span>
+                <span class="k">return</span> <span class="s1">&#39;UP&#39;</span>
+            <span class="k">elif</span> <span class="s1">&#39;DOWN&#39;</span> <span class="ow">in</span> <span class="n">r</span> <span class="ow">or</span> <span class="s1">&#39;DN&#39;</span> <span class="ow">in</span> <span class="n">r</span><span class="p">:</span>
+                <span class="k">return</span> <span class="s1">&#39;Down&#39;</span>
+            <span class="k">return</span> <span class="s1">&#39;Unknown&#39;</span>
+        
+        <span class="n">merged</span><span class="p">[</span><span class="s1">&#39;Direction&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">merged</span><span class="o">.</span><span class="n">apply</span><span class="p">(</span><span class="n">infer_direction</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        
+        <span class="c1"># Join stop info for coordinates</span>
+        <span class="n">merged</span> <span class="o">=</span> <span class="n">merged</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">stops_lookup</span><span class="p">,</span> <span class="n">on</span><span class="o">=</span><span class="s1">&#39;stop_id&#39;</span><span class="p">)</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="p">{</span>
+            <span class="s1">&#39;stop_code&#39;</span><span class="p">:</span> <span class="s1">&#39;Start Bus Stop ID&#39;</span><span class="p">,</span>
+            <span class="s1">&#39;stop_lat&#39;</span><span class="p">:</span> <span class="s1">&#39;start_lat&#39;</span><span class="p">,</span>
+            <span class="s1">&#39;stop_lon&#39;</span><span class="p">:</span> <span class="s1">&#39;start_lon&#39;</span>
+        <span class="p">})</span>
+        <span class="n">merged</span> <span class="o">=</span> <span class="n">merged</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">stops_lookup</span><span class="p">,</span> <span class="n">on</span><span class="o">=</span><span class="s1">&#39;stop_id_end&#39;</span><span class="p">)</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="p">{</span>
+            <span class="s1">&#39;stop_code&#39;</span><span class="p">:</span> <span class="s1">&#39;End Bus Stop ID&#39;</span><span class="p">,</span>
+            <span class="s1">&#39;stop_lat&#39;</span><span class="p">:</span> <span class="s1">&#39;end_lat&#39;</span><span class="p">,</span>
+            <span class="s1">&#39;stop_lon&#39;</span><span class="p">:</span> <span class="s1">&#39;end_lon&#39;</span>
+        <span class="p">})</span>
+        
+        <span class="c1"># Build final dataframe</span>
+        <span class="n">schedule_trip_master</span> <span class="o">=</span> <span class="n">merged</span><span class="p">[[</span>
+            <span class="s1">&#39;Schedule Number&#39;</span><span class="p">,</span> <span class="s1">&#39;Trip Sequence&#39;</span><span class="p">,</span> <span class="s1">&#39;route_short_name&#39;</span><span class="p">,</span> <span class="s1">&#39;Direction&#39;</span><span class="p">,</span>
+            <span class="s1">&#39;Start Bus Stop ID&#39;</span><span class="p">,</span> <span class="s1">&#39;departure_time&#39;</span><span class="p">,</span> <span class="s1">&#39;End Bus Stop ID&#39;</span><span class="p">,</span> <span class="s1">&#39;arrival_time&#39;</span><span class="p">,</span>
+            <span class="s1">&#39;start_lat&#39;</span><span class="p">,</span> <span class="s1">&#39;start_lon&#39;</span><span class="p">,</span> <span class="s1">&#39;end_lat&#39;</span><span class="p">,</span> <span class="s1">&#39;end_lon&#39;</span>
+        <span class="p">]]</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="p">{</span>
+            <span class="s1">&#39;route_short_name&#39;</span><span class="p">:</span> <span class="s1">&#39;Route Number&#39;</span><span class="p">,</span>
+            <span class="s1">&#39;departure_time&#39;</span><span class="p">:</span> <span class="s1">&#39;Start Time&#39;</span><span class="p">,</span>
+            <span class="s1">&#39;arrival_time&#39;</span><span class="p">:</span> <span class="s1">&#39;End Time&#39;</span>
+        <span class="p">})</span>
+        
+        <span class="c1"># Set the schedule_trip_master attribute</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">schedule_trip_master</span> <span class="o">=</span> <span class="n">schedule_trip_master</span>
+
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Generated schedule_trip_master: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">schedule_trip_master</span><span class="p">)</span><span class="si">}</span><span class="s2"> trips&quot;</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">schedule_trip_master</span></div>
+    
+<div class="viewcode-block" id="ScheduleDataPreprocessor.load_data"><a class="viewcode-back" href="../preprocessing.html#data_preprocessing_pipeline.ScheduleDataPreprocessor.load_data">[docs]</a>    <span class="k">def</span> <span class="nf">load_data</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Load all required data files into memory.</span>
+<span class="sd">        </span>
+<span class="sd">        Loads data from the configured file paths:</span>
+<span class="sd">        - Active Form IV (Excel): Skips first 7 rows and last 2 rows</span>
+<span class="sd">        - GTFS routes.txt: Route information</span>
+<span class="sd">        - GTFS trips.txt: Trip information</span>
+<span class="sd">        - GTFS stop_times.txt: Stop time information</span>
+<span class="sd">        - GTFS stops.txt: Stop information</span>
+<span class="sd">        </span>
+<span class="sd">        After loading GTFS files, generates schedule_trip_master from GTFS data.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            None</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            None</span>
+<span class="sd">        </span>
+<span class="sd">        Raises:</span>
+<span class="sd">            FileNotFoundError: If any required file is not found.</span>
+<span class="sd">            Exception: If file reading fails.</span>
+<span class="sd">        </span>
+<span class="sd">        Side Effects:</span>
+<span class="sd">            Sets instance attributes:</span>
+<span class="sd">            - self.active_form4</span>
+<span class="sd">            - self.routes</span>
+<span class="sd">            - self.trips</span>
+<span class="sd">            - self.stop_times</span>
+<span class="sd">            - self.stops</span>
+<span class="sd">            - self.schedule_trip_master (generated from GTFS)</span>
+<span class="sd">        </span>
+<span class="sd">        Example:</span>
+<span class="sd">            &gt;&gt;&gt; preprocessor = ScheduleDataPreprocessor(...)</span>
+<span class="sd">            &gt;&gt;&gt; preprocessor.load_data()</span>
+<span class="sd">            &gt;&gt;&gt; print(f&quot;Loaded {len(preprocessor.active_form4)} Form IV records&quot;)</span>
+<span class="sd">            &gt;&gt;&gt; print(f&quot;Generated {len(preprocessor.schedule_trip_master)} trip records from GTFS&quot;)</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Loading schedule data files...&quot;</span><span class="p">)</span>
+        
+        <span class="c1"># Load Active Form IV</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">active_form4</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_excel</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">active_form4_path</span><span class="p">,</span> 
+                <span class="n">skiprows</span><span class="o">=</span><span class="mi">7</span><span class="p">,</span> 
+                <span class="n">skipfooter</span><span class="o">=</span><span class="mi">2</span>
+            <span class="p">)</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Loaded Active Form IV: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">active_form4</span><span class="p">)</span><span class="si">}</span><span class="s2"> records&quot;</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Error loading Active Form IV: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+            <span class="k">raise</span>
+        
+        <span class="c1"># Load GTFS files</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">routes</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">gtfs_routes_path</span><span class="p">)</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Loaded GTFS routes: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">routes</span><span class="p">)</span><span class="si">}</span><span class="s2"> records&quot;</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Error loading GTFS routes: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+            <span class="k">raise</span>
+        
+        <span class="k">try</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">trips</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">gtfs_trips_path</span><span class="p">)</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Loaded GTFS trips: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">trips</span><span class="p">)</span><span class="si">}</span><span class="s2"> records&quot;</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Error loading GTFS trips: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+            <span class="k">raise</span>
+        
+        <span class="k">try</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">stop_times</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">gtfs_stop_times_path</span><span class="p">)</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Loaded GTFS stop_times: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">stop_times</span><span class="p">)</span><span class="si">}</span><span class="s2"> records&quot;</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Error loading GTFS stop_times: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+            <span class="k">raise</span>
+        
+        <span class="k">try</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">stops</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">gtfs_stops_path</span><span class="p">)</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Loaded GTFS stops: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">stops</span><span class="p">)</span><span class="si">}</span><span class="s2"> records&quot;</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Error loading GTFS stops: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+            <span class="k">raise</span>
+        
+        <span class="c1"># Generate schedule_trip_master from GTFS</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">schedule_trip_master</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">generate_schedule_trip_master_from_gtfs</span><span class="p">()</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Generated schedule_trip_master: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">schedule_trip_master</span><span class="p">)</span><span class="si">}</span><span class="s2"> records&quot;</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Error generating schedule_trip_master from GTFS: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+            <span class="k">raise</span></div>
+
+<div class="viewcode-block" id="ScheduleDataPreprocessor.clean_active_form4"><a class="viewcode-back" href="../preprocessing.html#data_preprocessing_pipeline.ScheduleDataPreprocessor.clean_active_form4">[docs]</a>    <span class="k">def</span> <span class="nf">clean_active_form4</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">remove_end_date</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s1">&#39;04-07-2025&#39;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Clean Active Form IV data by removing invalid entries and missing data.</span>
+<span class="sd">        </span>
+<span class="sd">        Performs the following cleaning operations:</span>
+<span class="sd">        1. Removes rows with specific end date (default: &#39;04-07-2025&#39;)</span>
+<span class="sd">        2. Removes rows with missing critical columns (&#39;Schedule No&#39;, &#39;Depot&#39;, &#39;Schedule Type&#39;)</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            remove_end_date (str): Date string to filter out.</span>
+<span class="sd">                Default: &#39;04-07-2025&#39;.</span>
+<span class="sd">                Format: &#39;DD-MM-YYYY&#39; (e.g., &#39;04-07-2025&#39;).</span>
+<span class="sd">                Rows with this end date will be removed.</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            None</span>
+<span class="sd">        </span>
+<span class="sd">        Raises:</span>
+<span class="sd">            ValueError: If Active Form IV data is not loaded.</span>
+<span class="sd">        </span>
+<span class="sd">        Side Effects:</span>
+<span class="sd">            Modifies self.active_form4 in-place (creates copy).</span>
+<span class="sd">            Logs cleaning statistics.</span>
+<span class="sd">        </span>
+<span class="sd">        Example:</span>
+<span class="sd">            &gt;&gt;&gt; preprocessor = ScheduleDataPreprocessor(...)</span>
+<span class="sd">            &gt;&gt;&gt; preprocessor.load_data()</span>
+<span class="sd">            &gt;&gt;&gt; preprocessor.clean_active_form4(remove_end_date=&#39;04-07-2025&#39;)</span>
+<span class="sd">            &gt;&gt;&gt; print(f&quot;Cleaned data: {len(preprocessor.active_form4)} records&quot;)</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">active_form4</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;Active Form IV data not loaded&quot;</span><span class="p">)</span>
+        
+        <span class="n">original_count</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">active_form4</span><span class="p">)</span>
+        
+        <span class="c1"># Remove specific end date entries</span>
+        <span class="k">if</span> <span class="s1">&#39;End Date&#39;</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">active_form4</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">active_form4</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">active_form4</span><span class="p">[</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">active_form4</span><span class="p">[</span><span class="s1">&#39;End Date&#39;</span><span class="p">]</span> <span class="o">!=</span> <span class="n">remove_end_date</span>
+            <span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        
+        <span class="c1"># Remove rows with missing critical columns</span>
+        <span class="n">critical_cols</span> <span class="o">=</span> <span class="p">[</span><span class="s1">&#39;Schedule No&#39;</span><span class="p">,</span> <span class="s1">&#39;Depot&#39;</span><span class="p">,</span> <span class="s1">&#39;Schedule Type&#39;</span><span class="p">]</span>
+        <span class="n">missing_mask</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">active_form4</span><span class="p">[</span><span class="n">critical_cols</span><span class="p">]</span><span class="o">.</span><span class="n">isnull</span><span class="p">()</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">missing_mask</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Removing </span><span class="si">{</span><span class="n">missing_mask</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="si">}</span><span class="s2"> rows with missing critical columns&quot;</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">active_form4</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">active_form4</span><span class="p">[</span><span class="o">~</span><span class="n">missing_mask</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Cleaned Active Form IV: </span><span class="si">{</span><span class="n">original_count</span><span class="si">}</span><span class="s2"> -&gt; </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">active_form4</span><span class="p">)</span><span class="si">}</span><span class="s2"> records&quot;</span><span class="p">)</span></div>
+    
+<div class="viewcode-block" id="ScheduleDataPreprocessor.clean_schedule_trip_master"><a class="viewcode-back" href="../preprocessing.html#data_preprocessing_pipeline.ScheduleDataPreprocessor.clean_schedule_trip_master">[docs]</a>    <span class="k">def</span> <span class="nf">clean_schedule_trip_master</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Clean Schedule Trip Master data by removing invalid entries and duplicates.</span>
+<span class="sd">        </span>
+<span class="sd">        Performs the following cleaning operations:</span>
+<span class="sd">        1. Removes rows with missing &#39;Schedule Number&#39;</span>
+<span class="sd">        2. Removes duplicate rows</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            None</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            None</span>
+<span class="sd">        </span>
+<span class="sd">        Raises:</span>
+<span class="sd">            ValueError: If Schedule Trip Master data is not loaded.</span>
+<span class="sd">        </span>
+<span class="sd">        Side Effects:</span>
+<span class="sd">            Modifies self.schedule_trip_master in-place (creates copy).</span>
+<span class="sd">            Logs cleaning statistics.</span>
+<span class="sd">        </span>
+<span class="sd">        Example:</span>
+<span class="sd">            &gt;&gt;&gt; preprocessor = ScheduleDataPreprocessor(...)</span>
+<span class="sd">            &gt;&gt;&gt; preprocessor.load_data()</span>
+<span class="sd">            &gt;&gt;&gt; preprocessor.clean_schedule_trip_master()</span>
+<span class="sd">            &gt;&gt;&gt; print(f&quot;Cleaned data: {len(preprocessor.schedule_trip_master)} records&quot;)</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">schedule_trip_master</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;Schedule Trip Master data not loaded&quot;</span><span class="p">)</span>
+        
+        <span class="n">original_count</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">schedule_trip_master</span><span class="p">)</span>
+        
+        <span class="c1"># Remove rows with missing Schedule Number</span>
+        <span class="k">if</span> <span class="s1">&#39;Schedule Number&#39;</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">schedule_trip_master</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">schedule_trip_master</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">schedule_trip_master</span><span class="p">[</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">schedule_trip_master</span><span class="p">[</span><span class="s1">&#39;Schedule Number&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">notna</span><span class="p">()</span>
+            <span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        
+        <span class="c1"># Remove duplicates</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">schedule_trip_master</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">schedule_trip_master</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">()</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Cleaned Schedule Trip Master: </span><span class="si">{</span><span class="n">original_count</span><span class="si">}</span><span class="s2"> -&gt; </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">schedule_trip_master</span><span class="p">)</span><span class="si">}</span><span class="s2"> records&quot;</span><span class="p">)</span></div>
+    
+<div class="viewcode-block" id="ScheduleDataPreprocessor.filter_by_depot_and_schedule_type"><a class="viewcode-back" href="../preprocessing.html#data_preprocessing_pipeline.ScheduleDataPreprocessor.filter_by_depot_and_schedule_type">[docs]</a>    <span class="k">def</span> <span class="nf">filter_by_depot_and_schedule_type</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> 
+                                         <span class="n">depot_list</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+                                         <span class="n">schedule_types</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Filter Active Form IV data by depot and schedule types.</span>
+<span class="sd">        </span>
+<span class="sd">        Filters the Active Form IV DataFrame to include only rows matching:</span>
+<span class="sd">        - Depot names in depot_list (case and whitespace insensitive)</span>
+<span class="sd">        - Schedule types in schedule_types (case and whitespace insensitive)</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            depot_list (List[str]): List of depot names to filter by.</span>
+<span class="sd">                Examples: [&#39;Depot-08&#39;, &#39;Depot-17&#39;, &#39;Depot-26&#39;].</span>
+<span class="sd">                Format: &#39;Depot-XX&#39; where XX is zero-padded depot number.</span>
+<span class="sd">                Matching is case-insensitive and strips whitespace.</span>
+<span class="sd">            </span>
+<span class="sd">            schedule_types (List[str]): List of schedule types to filter by.</span>
+<span class="sd">                Examples: [&#39;General Shift&#39;, &#39;Day Out&#39;, &#39;Night Out&#39;].</span>
+<span class="sd">                Common types: &#39;General Shift&#39;, &#39;Day Out&#39;, &#39;Night Out&#39;,</span>
+<span class="sd">                &#39;Late General Shift&#39;, &#39;Night Service&#39;.</span>
+<span class="sd">                Matching is case-insensitive and strips whitespace.</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            pd.DataFrame: Filtered DataFrame containing only rows matching</span>
+<span class="sd">                the specified depot and schedule types.</span>
+<span class="sd">                Columns: All columns from Active Form IV.</span>
+<span class="sd">                Rows: Filtered subset matching criteria.</span>
+<span class="sd">        </span>
+<span class="sd">        Raises:</span>
+<span class="sd">            ValueError: If Active Form IV data is not loaded.</span>
+<span class="sd">        </span>
+<span class="sd">        Example:</span>
+<span class="sd">            &gt;&gt;&gt; preprocessor = ScheduleDataPreprocessor(...)</span>
+<span class="sd">            &gt;&gt;&gt; preprocessor.load_data()</span>
+<span class="sd">            &gt;&gt;&gt; </span>
+<span class="sd">            &gt;&gt;&gt; filtered_df = preprocessor.filter_by_depot_and_schedule_type(</span>
+<span class="sd">            ...     depot_list=[&quot;Depot-08&quot;, &quot;Depot-17&quot;],</span>
+<span class="sd">            ...     schedule_types=[&quot;Day Out&quot;, &quot;General Shift&quot;]</span>
+<span class="sd">            ... )</span>
+<span class="sd">            &gt;&gt;&gt; </span>
+<span class="sd">            &gt;&gt;&gt; print(f&quot;Filtered {len(filtered_df)} records&quot;)</span>
+<span class="sd">            &gt;&gt;&gt; print(f&quot;Unique schedules: {filtered_df[&#39;Schedule No&#39;].nunique()}&quot;)</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">active_form4</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;Active Form IV data not loaded&quot;</span><span class="p">)</span>
+        
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">depot_list</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+            <span class="n">depot_list</span> <span class="o">=</span> <span class="p">[</span><span class="n">depot_list</span><span class="p">]</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">schedule_types</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+            <span class="n">schedule_types</span> <span class="o">=</span> <span class="p">[</span><span class="n">schedule_types</span><span class="p">]</span>
+
+        <span class="c1"># Normalize depot and schedule types names</span>
+        <span class="n">depot_list_normalized</span> <span class="o">=</span> <span class="p">[</span><span class="n">d</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">depot_list</span><span class="p">]</span>
+        <span class="n">schedule_types_normalized</span> <span class="o">=</span> <span class="p">[</span><span class="n">s</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">schedule_types</span><span class="p">]</span>
+
+        <span class="c1"># Check if &#39;All&#39; is requested</span>
+        <span class="n">all_depots</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">depot_list_normalized</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="ow">and</span> <span class="n">depot_list_normalized</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="s2">&quot;all&quot;</span>
+        <span class="n">all_schedule_types</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">schedule_types_normalized</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="ow">and</span> <span class="n">schedule_types_normalized</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="s2">&quot;all&quot;</span>
+
+        <span class="k">if</span> <span class="n">all_depots</span> <span class="ow">and</span> <span class="n">all_schedule_types</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Filtered by all depots and all schedule types: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">active_form4</span><span class="p">)</span><span class="si">}</span><span class="s2"> records&quot;</span><span class="p">)</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">active_form4</span>
+        <span class="k">elif</span> <span class="n">all_depots</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">all_schedule_types</span><span class="p">:</span>
+            <span class="n">filtered</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">active_form4</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">active_form4</span><span class="p">[</span><span class="s1">&#39;Schedule Type&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">schedule_types_normalized</span><span class="p">)]</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Filtered by all depots and schedule types (</span><span class="si">{</span><span class="n">schedule_types_normalized</span><span class="si">}</span><span class="s2">): </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">filtered</span><span class="p">)</span><span class="si">}</span><span class="s2"> records&quot;</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">filtered</span>
+        <span class="k">elif</span> <span class="ow">not</span> <span class="n">all_depots</span> <span class="ow">and</span> <span class="n">all_schedule_types</span><span class="p">:</span>
+            <span class="n">filtered</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">active_form4</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">active_form4</span><span class="p">[</span><span class="s1">&#39;Depot&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">depot_list_normalized</span><span class="p">)]</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Filtered by depot (</span><span class="si">{</span><span class="n">depot_list_normalized</span><span class="si">}</span><span class="s2">) and all schedule types: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">filtered</span><span class="p">)</span><span class="si">}</span><span class="s2"> records&quot;</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">filtered</span>
+        <span class="k">elif</span> <span class="ow">not</span> <span class="n">all_depots</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">all_schedule_types</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">depot_list_normalized</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">schedule_types_normalized</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="n">filtered</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">active_form4</span><span class="p">[</span>
+                <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">active_form4</span><span class="p">[</span><span class="s1">&#39;Depot&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">depot_list_normalized</span><span class="p">))</span> <span class="o">&amp;</span>
+                <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">active_form4</span><span class="p">[</span><span class="s1">&#39;Schedule Type&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">schedule_types_normalized</span><span class="p">))</span>
+            <span class="p">]</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Filtered by depot (</span><span class="si">{</span><span class="n">depot_list_normalized</span><span class="si">}</span><span class="s2">) and schedule types (</span><span class="si">{</span><span class="n">schedule_types_normalized</span><span class="si">}</span><span class="s2">): </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">filtered</span><span class="p">)</span><span class="si">}</span><span class="s2"> records&quot;</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">filtered</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">&quot;Invalid filter criteria&quot;</span><span class="p">)</span>
+            <span class="k">return</span> <span class="kc">None</span></div>
+    
+<div class="viewcode-block" id="ScheduleDataPreprocessor.get_unique_schedule_numbers"><a class="viewcode-back" href="../preprocessing.html#data_preprocessing_pipeline.ScheduleDataPreprocessor.get_unique_schedule_numbers">[docs]</a>    <span class="k">def</span> <span class="nf">get_unique_schedule_numbers</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">form4_df</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Extract unique schedule numbers from Form IV DataFrame.</span>
+<span class="sd">        </span>
+<span class="sd">        Extracts all unique, non-null schedule numbers from the &#39;Schedule No&#39; column.</span>
+<span class="sd">        Useful for finding schedules that match certain criteria (depot, schedule type).</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            form4_df (pd.DataFrame): Filtered Form IV DataFrame.</span>
+<span class="sd">                Must contain &#39;Schedule No&#39; column.</span>
+<span class="sd">                Typically output from filter_by_depot_and_schedule_type().</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            List[str]: List of unique schedule numbers.</span>
+<span class="sd">                Format: List of strings (e.g., [&#39;S-1&#39;, &#39;S-2&#39;, &#39;S-3&#39;]).</span>
+<span class="sd">                Empty list if no schedules found.</span>
+<span class="sd">                Excludes NaN values.</span>
+<span class="sd">        </span>
+<span class="sd">        Example:</span>
+<span class="sd">            &gt;&gt;&gt; preprocessor = ScheduleDataPreprocessor(...)</span>
+<span class="sd">            &gt;&gt;&gt; filtered_df = preprocessor.filter_by_depot_and_schedule_type(...)</span>
+<span class="sd">            &gt;&gt;&gt; </span>
+<span class="sd">            &gt;&gt;&gt; unique_schedules = preprocessor.get_unique_schedule_numbers(filtered_df)</span>
+<span class="sd">            &gt;&gt;&gt; print(f&quot;Found {len(unique_schedules)} unique schedules&quot;)</span>
+<span class="sd">            &gt;&gt;&gt; print(f&quot;First 5: {unique_schedules[:5]}&quot;)</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">unique_schedules</span> <span class="o">=</span> <span class="n">form4_df</span><span class="p">[</span><span class="s1">&#39;Schedule No&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">dropna</span><span class="p">()</span><span class="o">.</span><span class="n">unique</span><span class="p">()</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Found </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">unique_schedules</span><span class="p">)</span><span class="si">}</span><span class="s2"> unique schedule numbers&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">unique_schedules</span></div>
+    
+<div class="viewcode-block" id="ScheduleDataPreprocessor.get_common_schedules"><a class="viewcode-back" href="../preprocessing.html#data_preprocessing_pipeline.ScheduleDataPreprocessor.get_common_schedules">[docs]</a>    <span class="k">def</span> <span class="nf">get_common_schedules</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">schedule_numbers</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Set</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Find common schedules between Form IV and Schedule Trip Master.</span>
+<span class="sd">        </span>
+<span class="sd">        Compares schedule numbers from Form IV with those in Schedule Trip Master</span>
+<span class="sd">        to find schedules that exist in both datasets. This is critical for ensuring</span>
+<span class="sd">        trip data exists for the schedules of interest.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            schedule_numbers (List[str]): List of schedule numbers from Form IV.</span>
+<span class="sd">                Typically output from get_unique_schedule_numbers().</span>
+<span class="sd">                Format: List of strings (e.g., [&#39;S-1&#39;, &#39;S-2&#39;, &#39;S-3&#39;]).</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            Set[str]: Set of common schedule numbers that exist in both:</span>
+<span class="sd">                - Form IV (schedule_numbers parameter)</span>
+<span class="sd">                - Schedule Trip Master (self.schedule_trip_master)</span>
+<span class="sd">                Empty set if no common schedules found.</span>
+<span class="sd">        </span>
+<span class="sd">        Raises:</span>
+<span class="sd">            ValueError: If Schedule Trip Master data is not loaded.</span>
+<span class="sd">        </span>
+<span class="sd">        Example:</span>
+<span class="sd">            &gt;&gt;&gt; preprocessor = ScheduleDataPreprocessor(...)</span>
+<span class="sd">            &gt;&gt;&gt; preprocessor.load_data()</span>
+<span class="sd">            &gt;&gt;&gt; </span>
+<span class="sd">            &gt;&gt;&gt; form4_schedules = [&#39;S-1&#39;, &#39;S-2&#39;, &#39;S-3&#39;]</span>
+<span class="sd">            &gt;&gt;&gt; common = preprocessor.get_common_schedules(form4_schedules)</span>
+<span class="sd">            &gt;&gt;&gt; </span>
+<span class="sd">            &gt;&gt;&gt; print(f&quot;Found {len(common)} common schedules&quot;)</span>
+<span class="sd">            &gt;&gt;&gt; print(f&quot;Only in Form IV: {set(form4_schedules) - common}&quot;)</span>
+<span class="sd">            &gt;&gt;&gt; print(f&quot;Common: {common}&quot;)</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">schedule_trip_master</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;Schedule Trip Master data not loaded&quot;</span><span class="p">)</span>
+        
+        <span class="n">form4_schedules</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">schedule_numbers</span><span class="p">)</span>
+        <span class="n">trip_master_schedules</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">schedule_trip_master</span><span class="p">[</span><span class="s1">&#39;Schedule Number&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">dropna</span><span class="p">()</span><span class="o">.</span><span class="n">unique</span><span class="p">())</span>
+        
+        <span class="n">common_schedules</span> <span class="o">=</span> <span class="n">form4_schedules</span> <span class="o">&amp;</span> <span class="n">trip_master_schedules</span>
+        
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Found </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">common_schedules</span><span class="p">)</span><span class="si">}</span><span class="s2"> common schedules out of </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">form4_schedules</span><span class="p">)</span><span class="si">}</span><span class="s2"> Form IV schedules&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">common_schedules</span></div>
+    
+<div class="viewcode-block" id="ScheduleDataPreprocessor.filter_trip_data"><a class="viewcode-back" href="../preprocessing.html#data_preprocessing_pipeline.ScheduleDataPreprocessor.filter_trip_data">[docs]</a>    <span class="k">def</span> <span class="nf">filter_trip_data</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">schedule_numbers</span><span class="p">:</span> <span class="n">Set</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Filter trip data to include only specified schedules.</span>
+<span class="sd">        </span>
+<span class="sd">        Filters Schedule Trip Master to include only trips belonging to schedules</span>
+<span class="sd">        in the provided set. Results are sorted by Schedule Number and Trip Sequence</span>
+<span class="sd">        for chronological ordering.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            schedule_numbers (Set[str]): Set of schedule numbers to include.</span>
+<span class="sd">                Typically output from get_common_schedules().</span>
+<span class="sd">                Format: Set of strings (e.g., {&#39;S-1&#39;, &#39;S-2&#39;, &#39;S-3&#39;}).</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            pd.DataFrame: Filtered trip DataFrame containing only trips from</span>
+<span class="sd">                specified schedules.</span>
+<span class="sd">                Columns: All columns from Schedule Trip Master.</span>
+<span class="sd">                Rows: Filtered trips sorted by Schedule Number, then Trip Sequence.</span>
+<span class="sd">                Index: Reset to default (0, 1, 2, ...).</span>
+<span class="sd">        </span>
+<span class="sd">        Raises:</span>
+<span class="sd">            ValueError: If Schedule Trip Master data is not loaded.</span>
+<span class="sd">        </span>
+<span class="sd">        Example:</span>
+<span class="sd">            &gt;&gt;&gt; preprocessor = ScheduleDataPreprocessor(...)</span>
+<span class="sd">            &gt;&gt;&gt; preprocessor.load_data()</span>
+<span class="sd">            &gt;&gt;&gt; </span>
+<span class="sd">            &gt;&gt;&gt; common_schedules = {&#39;S-1&#39;, &#39;S-2&#39;, &#39;S-3&#39;}</span>
+<span class="sd">            &gt;&gt;&gt; filtered_trips = preprocessor.filter_trip_data(common_schedules)</span>
+<span class="sd">            &gt;&gt;&gt; </span>
+<span class="sd">            &gt;&gt;&gt; print(f&quot;Filtered {len(filtered_trips)} trips&quot;)</span>
+<span class="sd">            &gt;&gt;&gt; print(f&quot;Across {filtered_trips[&#39;Schedule Number&#39;].nunique()} schedules&quot;)</span>
+<span class="sd">            &gt;&gt;&gt; print(f&quot;Schedule distribution:&quot;)</span>
+<span class="sd">            &gt;&gt;&gt; print(filtered_trips[&#39;Schedule Number&#39;].value_counts())</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">schedule_trip_master</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;Schedule Trip Master data not loaded&quot;</span><span class="p">)</span>
+        
+        <span class="n">filtered</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">schedule_trip_master</span><span class="p">[</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">schedule_trip_master</span><span class="p">[</span><span class="s1">&#39;Schedule Number&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">schedule_numbers</span><span class="p">)</span>
+        <span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        
+        <span class="c1"># Sort by schedule and trip sequence</span>
+        <span class="n">filtered</span> <span class="o">=</span> <span class="n">filtered</span><span class="o">.</span><span class="n">sort_values</span><span class="p">(</span>
+            <span class="p">[</span><span class="s1">&#39;Schedule Number&#39;</span><span class="p">,</span> <span class="s1">&#39;Trip Sequence&#39;</span><span class="p">]</span>
+        <span class="p">)</span><span class="o">.</span><span class="n">reset_index</span><span class="p">(</span><span class="n">drop</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Filtered schedule trip master: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">filtered</span><span class="p">)</span><span class="si">}</span><span class="s2"> trips across </span><span class="si">{</span><span class="n">filtered</span><span class="p">[</span><span class="s1">&#39;Schedule Number&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">nunique</span><span class="p">()</span><span class="si">}</span><span class="s2"> schedules&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">filtered</span></div>
+    
+<div class="viewcode-block" id="ScheduleDataPreprocessor.add_location_info"><a class="viewcode-back" href="../preprocessing.html#data_preprocessing_pipeline.ScheduleDataPreprocessor.add_location_info">[docs]</a>    <span class="k">def</span> <span class="nf">add_location_info</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">trip_df</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Add latitude and longitude information for bus stops.</span>
+<span class="sd">        </span>
+<span class="sd">        Adds coordinate information to trips by merging with stop location data.</span>
+<span class="sd">        Supports multiple coordinate formats:</span>
+<span class="sd">        - &#39;Point&#39; column format: &quot;lat_lon&quot; (e.g., &quot;12.9716_77.5946&quot;)</span>
+<span class="sd">        - Existing lat/lon columns: &#39;start_lat&#39;, &#39;start_lon&#39;, &#39;end_lat&#39;, &#39;end_lon&#39;</span>
+<span class="sd">        </span>
+<span class="sd">        If coordinates are missing, attempts to fill from Route Master if available.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            trip_df (pd.DataFrame): Trip DataFrame to add coordinates to.</span>
+<span class="sd">                Required columns: &#39;Start Bus Stop ID&#39;, &#39;End Bus Stop ID&#39;.</span>
+<span class="sd">                Optional columns: &#39;start_lat&#39;, &#39;start_lon&#39;, &#39;end_lat&#39;, &#39;end_lon&#39;</span>
+<span class="sd">                (if present, function skips addition).</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            pd.DataFrame: DataFrame with location information added.</span>
+<span class="sd">                New columns (if not already present):</span>
+<span class="sd">                - &#39;start_lat&#39;: Start stop latitude (float)</span>
+<span class="sd">                - &#39;start_lon&#39;: Start stop longitude (float)</span>
+<span class="sd">                - &#39;end_lat&#39;: End stop latitude (float)</span>
+<span class="sd">                - &#39;end_lon&#39;: End stop longitude (float)</span>
+<span class="sd">                Missing coordinates remain as NaN.</span>
+<span class="sd">        </span>
+<span class="sd">        Note:</span>
+<span class="sd">            - If coordinates already exist, function returns input unchanged.</span>
+<span class="sd">            - Missing coordinates are logged as warnings.</span>
+<span class="sd">            - Uses Route Master as fallback if Stop Location Data doesn&#39;t have match.</span>
+<span class="sd">        </span>
+<span class="sd">        Example:</span>
+<span class="sd">            &gt;&gt;&gt; preprocessor = ScheduleDataPreprocessor(</span>
+<span class="sd">            ...     ...,</span>
+<span class="sd">            ...     stop_location_data_path=&quot;path/to/Geofence Master.xlsx&quot;</span>
+<span class="sd">            ... )</span>
+<span class="sd">            &gt;&gt;&gt; preprocessor.load_data()</span>
+<span class="sd">            &gt;&gt;&gt; </span>
+<span class="sd">            &gt;&gt;&gt; trip_df = preprocessor.filter_trip_data(...)</span>
+<span class="sd">            &gt;&gt;&gt; trip_df_with_coords = preprocessor.add_location_info(trip_df)</span>
+<span class="sd">            &gt;&gt;&gt; </span>
+<span class="sd">            &gt;&gt;&gt; print(f&quot;Trips with start coords: {trip_df_with_coords[&#39;start_lat&#39;].notna().sum()}&quot;)</span>
+<span class="sd">            &gt;&gt;&gt; print(f&quot;Trips with end coords: {trip_df_with_coords[&#39;end_lat&#39;].notna().sum()}&quot;)</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="c1"># GTFS data already includes coordinates, so no need to merge from stop_location_data or route_master</span>
+        <span class="c1"># Coordinates are already present in schedule_trip_master from GTFS stops</span>
+        <span class="n">trip_df</span> <span class="o">=</span> <span class="n">trip_df</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        
+        <span class="c1"># If coordinates are already present, return as-is</span>
+        <span class="k">if</span> <span class="nb">all</span><span class="p">(</span><span class="n">col</span> <span class="ow">in</span> <span class="n">trip_df</span><span class="o">.</span><span class="n">columns</span> <span class="k">for</span> <span class="n">col</span> <span class="ow">in</span> <span class="p">[</span><span class="s1">&#39;start_lat&#39;</span><span class="p">,</span> <span class="s1">&#39;start_lon&#39;</span><span class="p">,</span> <span class="s1">&#39;end_lat&#39;</span><span class="p">,</span> <span class="s1">&#39;end_lon&#39;</span><span class="p">]):</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Location columns already present from GTFS data&quot;</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">trip_df</span>
+        
+        <span class="c1"># If coordinates are missing, log a warning</span>
+        <span class="n">missing_count</span> <span class="o">=</span> <span class="n">trip_df</span><span class="p">[</span>
+            <span class="n">trip_df</span><span class="p">[[</span><span class="s1">&#39;start_lat&#39;</span><span class="p">,</span> <span class="s1">&#39;start_lon&#39;</span><span class="p">,</span> <span class="s1">&#39;end_lat&#39;</span><span class="p">,</span> <span class="s1">&#39;end_lon&#39;</span><span class="p">]]</span><span class="o">.</span><span class="n">isnull</span><span class="p">()</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="p">]</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        
+        <span class="k">if</span> <span class="n">missing_count</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">missing_count</span><span class="si">}</span><span class="s2"> trips have missing coordinates&quot;</span><span class="p">)</span>
+        
+        <span class="k">return</span> <span class="n">trip_df</span></div>
+    
+<div class="viewcode-block" id="ScheduleDataPreprocessor.remove_schedules_with_missing_coords"><a class="viewcode-back" href="../preprocessing.html#data_preprocessing_pipeline.ScheduleDataPreprocessor.remove_schedules_with_missing_coords">[docs]</a>    <span class="k">def</span> <span class="nf">remove_schedules_with_missing_coords</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">trip_df</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">]:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Remove schedules that have any missing coordinates.</span>
+<span class="sd">        </span>
+<span class="sd">        Identifies schedules where any trip has missing:</span>
+<span class="sd">        - Start Bus Stop ID or End Bus Stop ID</span>
+<span class="sd">        - Start coordinates (Start Lat, Start Lon, start_lat, start_lon)</span>
+<span class="sd">        - End coordinates (End Lat, End Lon, end_lat, end_lon)</span>
+<span class="sd">        </span>
+<span class="sd">        Removes ALL trips from schedules with any missing coordinate data.</span>
+<span class="sd">        This ensures data quality for downstream analysis.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            trip_df (pd.DataFrame): Trip DataFrame to clean.</span>
+<span class="sd">                Required columns: &#39;Schedule Number&#39;, &#39;Start Bus Stop ID&#39;, &#39;End Bus Stop ID&#39;.</span>
+<span class="sd">                Optional columns: &#39;Start Lat&#39;, &#39;Start Lon&#39;, &#39;End Lat&#39;, &#39;End Lon&#39;,</span>
+<span class="sd">                &#39;start_lat&#39;, &#39;start_lon&#39;, &#39;end_lat&#39;, &#39;end_lon&#39;.</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            Tuple[pd.DataFrame, pd.DataFrame]: Tuple of (cleaned_df, removed_df).</span>
+<span class="sd">                cleaned_df: DataFrame with schedules containing complete coordinate data.</span>
+<span class="sd">                removed_df: DataFrame containing removed trips.</span>
+<span class="sd">                Empty DataFrame if no schedules removed.</span>
+<span class="sd">        </span>
+<span class="sd">        Example:</span>
+<span class="sd">            &gt;&gt;&gt; preprocessor = ScheduleDataPreprocessor(...)</span>
+<span class="sd">            &gt;&gt;&gt; trip_df = preprocessor.filter_trip_data(...)</span>
+<span class="sd">            &gt;&gt;&gt; trip_df = preprocessor.add_location_info(trip_df)</span>
+<span class="sd">            &gt;&gt;&gt; </span>
+<span class="sd">            &gt;&gt;&gt; cleaned_df, removed_df = preprocessor.remove_schedules_with_missing_coords(trip_df)</span>
+<span class="sd">            &gt;&gt;&gt; </span>
+<span class="sd">            &gt;&gt;&gt; print(f&quot;Kept {len(cleaned_df)} trips from {cleaned_df[&#39;Schedule Number&#39;].nunique()} schedules&quot;)</span>
+<span class="sd">            &gt;&gt;&gt; print(f&quot;Removed {len(removed_df)} trips from {removed_df[&#39;Schedule Number&#39;].nunique()} schedules&quot;)</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">trip_df</span> <span class="o">=</span> <span class="n">trip_df</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        
+        <span class="c1"># Identify trips with missing coordinates</span>
+        <span class="n">missing_coords_mask</span> <span class="o">=</span> <span class="n">trip_df</span><span class="p">[</span><span class="s1">&#39;Start Bus Stop ID&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">isna</span><span class="p">()</span> <span class="o">|</span> <span class="n">trip_df</span><span class="p">[</span><span class="s1">&#39;End Bus Stop ID&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">isna</span><span class="p">()</span>
+        
+        <span class="c1"># Check for missing lat/lon columns (handle both naming conventions)</span>
+        <span class="k">if</span> <span class="s1">&#39;Start Lat&#39;</span> <span class="ow">in</span> <span class="n">trip_df</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+            <span class="n">missing_coords_mask</span> <span class="o">|=</span> <span class="n">trip_df</span><span class="p">[</span><span class="s1">&#39;Start Lat&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">isna</span><span class="p">()</span>
+        <span class="k">if</span> <span class="s1">&#39;Start Lon&#39;</span> <span class="ow">in</span> <span class="n">trip_df</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+            <span class="n">missing_coords_mask</span> <span class="o">|=</span> <span class="n">trip_df</span><span class="p">[</span><span class="s1">&#39;Start Lon&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">isna</span><span class="p">()</span>
+        <span class="k">if</span> <span class="s1">&#39;End Lat&#39;</span> <span class="ow">in</span> <span class="n">trip_df</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+            <span class="n">missing_coords_mask</span> <span class="o">|=</span> <span class="n">trip_df</span><span class="p">[</span><span class="s1">&#39;End Lat&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">isna</span><span class="p">()</span>
+        <span class="k">if</span> <span class="s1">&#39;End Lon&#39;</span> <span class="ow">in</span> <span class="n">trip_df</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+            <span class="n">missing_coords_mask</span> <span class="o">|=</span> <span class="n">trip_df</span><span class="p">[</span><span class="s1">&#39;End Lon&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">isna</span><span class="p">()</span>
+        <span class="k">if</span> <span class="s1">&#39;start_lat&#39;</span> <span class="ow">in</span> <span class="n">trip_df</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+            <span class="n">missing_coords_mask</span> <span class="o">|=</span> <span class="n">trip_df</span><span class="p">[</span><span class="s1">&#39;start_lat&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">isna</span><span class="p">()</span>
+        <span class="k">if</span> <span class="s1">&#39;start_lon&#39;</span> <span class="ow">in</span> <span class="n">trip_df</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+            <span class="n">missing_coords_mask</span> <span class="o">|=</span> <span class="n">trip_df</span><span class="p">[</span><span class="s1">&#39;start_lon&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">isna</span><span class="p">()</span>
+        <span class="k">if</span> <span class="s1">&#39;end_lat&#39;</span> <span class="ow">in</span> <span class="n">trip_df</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+            <span class="n">missing_coords_mask</span> <span class="o">|=</span> <span class="n">trip_df</span><span class="p">[</span><span class="s1">&#39;end_lat&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">isna</span><span class="p">()</span>
+        <span class="k">if</span> <span class="s1">&#39;end_lon&#39;</span> <span class="ow">in</span> <span class="n">trip_df</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+            <span class="n">missing_coords_mask</span> <span class="o">|=</span> <span class="n">trip_df</span><span class="p">[</span><span class="s1">&#39;end_lon&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">isna</span><span class="p">()</span>
+        
+        <span class="n">missing_trips</span> <span class="o">=</span> <span class="n">trip_df</span><span class="p">[</span><span class="n">missing_coords_mask</span><span class="p">]</span>
+        <span class="n">schedules_with_missing</span> <span class="o">=</span> <span class="n">missing_trips</span><span class="p">[</span><span class="s1">&#39;Schedule Number&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">unique</span><span class="p">()</span>
+        
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">schedules_with_missing</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Removing </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">schedules_with_missing</span><span class="p">)</span><span class="si">}</span><span class="s2"> schedules with missing coordinates&quot;</span><span class="p">)</span>
+            <span class="n">all_removed_trips</span> <span class="o">=</span> <span class="n">trip_df</span><span class="p">[</span><span class="n">trip_df</span><span class="p">[</span><span class="s1">&#39;Schedule Number&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">schedules_with_missing</span><span class="p">)]</span>
+            <span class="n">cleaned_df</span> <span class="o">=</span> <span class="n">trip_df</span><span class="p">[</span><span class="o">~</span><span class="n">trip_df</span><span class="p">[</span><span class="s1">&#39;Schedule Number&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">schedules_with_missing</span><span class="p">)]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+            
+            <span class="k">return</span> <span class="n">cleaned_df</span><span class="p">,</span> <span class="n">all_removed_trips</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;No schedules removed due to missing coordinates&quot;</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">trip_df</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">()</span></div>
+    
+<div class="viewcode-block" id="ScheduleDataPreprocessor.prepare_time_data"><a class="viewcode-back" href="../preprocessing.html#data_preprocessing_pipeline.ScheduleDataPreprocessor.prepare_time_data">[docs]</a>    <span class="k">def</span> <span class="nf">prepare_time_data</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">trip_df</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Prepare time-related data for optimization and analysis.</span>
+<span class="sd">        </span>
+<span class="sd">        Performs the following time data preparation:</span>
+<span class="sd">        1. Converts Start Time and End Time to datetime format</span>
+<span class="sd">        2. Calculates Trip Duration in minutes</span>
+<span class="sd">        3. Handles overnight trips (negative durations)</span>
+<span class="sd">        4. Creates unique Trip ID for each trip</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            trip_df (pd.DataFrame): Trip DataFrame to prepare.</span>
+<span class="sd">                Required columns: &#39;Schedule Number&#39;, &#39;Trip Sequence&#39;, &#39;Route Number&#39;,</span>
+<span class="sd">                &#39;Direction&#39;, &#39;Start Time&#39;, &#39;End Time&#39;.</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            pd.DataFrame: DataFrame with prepared time data.</span>
+<span class="sd">                New columns:</span>
+<span class="sd">                - &#39;Start Time&#39;: datetime (converted from original format)</span>
+<span class="sd">                - &#39;End Time&#39;: datetime (converted from original format)</span>
+<span class="sd">                - &#39;Trip Duration (min)&#39;: float (duration in minutes)</span>
+<span class="sd">                - &#39;Trip ID&#39;: str (format: &quot;ScheduleNumber_TripSequence_RouteNumber_Direction&quot;)</span>
+<span class="sd">                Overnight trips: Duration adjusted by adding 1440 minutes (24 hours).</span>
+<span class="sd">        </span>
+<span class="sd">        Example:</span>
+<span class="sd">            &gt;&gt;&gt; preprocessor = ScheduleDataPreprocessor(...)</span>
+<span class="sd">            &gt;&gt;&gt; trip_df = preprocessor.filter_trip_data(...)</span>
+<span class="sd">            &gt;&gt;&gt; </span>
+<span class="sd">            &gt;&gt;&gt; trip_df = preprocessor.prepare_time_data(trip_df)</span>
+<span class="sd">            &gt;&gt;&gt; </span>
+<span class="sd">            &gt;&gt;&gt; print(f&quot;Average trip duration: {trip_df[&#39;Trip Duration (min)&#39;].mean():.1f} minutes&quot;)</span>
+<span class="sd">            &gt;&gt;&gt; print(f&quot;Trip IDs sample: {trip_df[&#39;Trip ID&#39;].head(5).tolist()}&quot;)</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">trip_df</span> <span class="o">=</span> <span class="n">trip_df</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        
+        <span class="c1"># Convert time columns</span>
+        <span class="k">if</span> <span class="s1">&#39;Start Time&#39;</span> <span class="ow">in</span> <span class="n">trip_df</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+            <span class="n">trip_df</span><span class="p">[</span><span class="s1">&#39;Start Time&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">to_datetime</span><span class="p">(</span><span class="n">trip_df</span><span class="p">[</span><span class="s1">&#39;Start Time&#39;</span><span class="p">],</span> <span class="nb">format</span><span class="o">=</span><span class="s1">&#39;%H:%M:%S&#39;</span><span class="p">,</span> <span class="n">errors</span><span class="o">=</span><span class="s1">&#39;coerce&#39;</span><span class="p">)</span>
+        
+        <span class="k">if</span> <span class="s1">&#39;End Time&#39;</span> <span class="ow">in</span> <span class="n">trip_df</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+            <span class="n">trip_df</span><span class="p">[</span><span class="s1">&#39;End Time&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">to_datetime</span><span class="p">(</span><span class="n">trip_df</span><span class="p">[</span><span class="s1">&#39;End Time&#39;</span><span class="p">],</span> <span class="nb">format</span><span class="o">=</span><span class="s1">&#39;%H:%M:%S&#39;</span><span class="p">,</span> <span class="n">errors</span><span class="o">=</span><span class="s1">&#39;coerce&#39;</span><span class="p">)</span>
+        
+        <span class="c1"># Calculate trip durations</span>
+        <span class="k">if</span> <span class="s1">&#39;Start Time&#39;</span> <span class="ow">in</span> <span class="n">trip_df</span><span class="o">.</span><span class="n">columns</span> <span class="ow">and</span> <span class="s1">&#39;End Time&#39;</span> <span class="ow">in</span> <span class="n">trip_df</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+            <span class="n">trip_df</span><span class="p">[</span><span class="s1">&#39;Trip Duration (min)&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="p">(</span><span class="n">trip_df</span><span class="p">[</span><span class="s1">&#39;End Time&#39;</span><span class="p">]</span> <span class="o">-</span> <span class="n">trip_df</span><span class="p">[</span><span class="s1">&#39;Start Time&#39;</span><span class="p">])</span><span class="o">.</span><span class="n">dt</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">()</span> <span class="o">/</span> <span class="mi">60</span>
+            <span class="p">)</span>
+            
+            <span class="c1"># Handle overnight trips</span>
+            <span class="n">negative_duration</span> <span class="o">=</span> <span class="n">trip_df</span><span class="p">[</span><span class="s1">&#39;Trip Duration (min)&#39;</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mi">0</span>
+            <span class="k">if</span> <span class="n">negative_duration</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
+                <span class="n">trip_df</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">negative_duration</span><span class="p">,</span> <span class="s1">&#39;Trip Duration (min)&#39;</span><span class="p">]</span> <span class="o">+=</span> <span class="mi">1440</span>  <span class="c1"># Add 24 hours</span>
+        
+        <span class="c1"># Create unique trip IDs</span>
+        <span class="n">trip_df</span><span class="p">[</span><span class="s1">&#39;Trip ID&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">trip_df</span><span class="p">[</span><span class="s1">&#39;Schedule Number&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span> <span class="o">+</span> <span class="s1">&#39;_&#39;</span> <span class="o">+</span>
+            <span class="n">trip_df</span><span class="p">[</span><span class="s1">&#39;Trip Sequence&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span> <span class="o">+</span> <span class="s1">&#39;_&#39;</span> <span class="o">+</span>
+            <span class="n">trip_df</span><span class="p">[</span><span class="s1">&#39;Route Number&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span> <span class="o">+</span> <span class="s1">&#39;_&#39;</span> <span class="o">+</span>
+            <span class="n">trip_df</span><span class="p">[</span><span class="s1">&#39;Direction&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span>
+        <span class="p">)</span>
+        
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Time data prepared successfully&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">trip_df</span></div>
+    
+<div class="viewcode-block" id="ScheduleDataPreprocessor.filter_by_route_number"><a class="viewcode-back" href="../preprocessing.html#data_preprocessing_pipeline.ScheduleDataPreprocessor.filter_by_route_number">[docs]</a>    <span class="k">def</span> <span class="nf">filter_by_route_number</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">trip_df</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span> <span class="n">route_prefix</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Filter trips where Route Number starts with the given prefix.</span>
+<span class="sd">        </span>
+<span class="sd">        Filters trips to include only those where Route Number begins with</span>
+<span class="sd">        the specified prefix. Useful for focusing analysis on specific routes</span>
+<span class="sd">        (e.g., all K-2 variants: K-2, K-2A, K-21, K-2 Exp, etc.).</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            trip_df (pd.DataFrame): Trip DataFrame to filter.</span>
+<span class="sd">                Required columns: &#39;Route Number&#39;.</span>
+<span class="sd">            </span>
+<span class="sd">            route_prefix (str): Route prefix to filter by.</span>
+<span class="sd">                Examples: &#39;K-2&#39;, &#39;221&#39;, &#39;HSS&#39;.</span>
+<span class="sd">                Matching is case-sensitive and checks if Route Number starts with prefix.</span>
+<span class="sd">                Empty strings match all routes.</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            pd.DataFrame: Filtered DataFrame containing only trips where</span>
+<span class="sd">                Route Number starts with route_prefix.</span>
+<span class="sd">                Columns: All columns from input DataFrame.</span>
+<span class="sd">                Rows: Filtered subset matching route prefix.</span>
+<span class="sd">        </span>
+<span class="sd">        Example:</span>
+<span class="sd">            &gt;&gt;&gt; preprocessor = ScheduleDataPreprocessor(...)</span>
+<span class="sd">            &gt;&gt;&gt; trip_df = preprocessor.filter_trip_data(...)</span>
+<span class="sd">            &gt;&gt;&gt; </span>
+<span class="sd">            &gt;&gt;&gt; k2_trips = preprocessor.filter_by_route_number(trip_df, route_prefix=&quot;K-2&quot;)</span>
+<span class="sd">            &gt;&gt;&gt; </span>
+<span class="sd">            &gt;&gt;&gt; print(f&quot;K-2 trips: {len(k2_trips)}&quot;)</span>
+<span class="sd">            &gt;&gt;&gt; print(f&quot;K-2 route variants: {k2_trips[&#39;Route Number&#39;].unique()}&quot;)</span>
+<span class="sd">            &gt;&gt;&gt; # Output might include: [&#39;K-2&#39;, &#39;K-2A&#39;, &#39;K-21&#39;, &#39;K-2 Exp&#39;, ...]</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">trip_df</span> <span class="o">=</span> <span class="n">trip_df</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        <span class="n">trip_df</span><span class="p">[</span><span class="s1">&#39;Route Number&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">trip_df</span><span class="p">[</span><span class="s1">&#39;Route Number&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+        <span class="n">filtered</span> <span class="o">=</span> <span class="n">trip_df</span><span class="p">[</span><span class="n">trip_df</span><span class="p">[</span><span class="s1">&#39;Route Number&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">route_prefix</span><span class="p">,</span> <span class="n">na</span><span class="o">=</span><span class="kc">False</span><span class="p">)]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Filtered by route prefix &#39;</span><span class="si">{</span><span class="n">route_prefix</span><span class="si">}</span><span class="s2">&#39;: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">filtered</span><span class="p">)</span><span class="si">}</span><span class="s2"> trips&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">filtered</span></div>
+
+<div class="viewcode-block" id="ScheduleDataPreprocessor.add_depot_schedule_info"><a class="viewcode-back" href="../preprocessing.html#data_preprocessing_pipeline.ScheduleDataPreprocessor.add_depot_schedule_info">[docs]</a>    <span class="k">def</span> <span class="nf">add_depot_schedule_info</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">trip_df</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Add depot and schedule type information to trip data.</span>
+<span class="sd">        </span>
+<span class="sd">        Adds depot and schedule type information to trip data by merging with Active Form IV data.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            trip_df (pd.DataFrame): Trip DataFrame to add depot and schedule type information to.</span>
+<span class="sd">            filtered_form4 (pd.DataFrame): Filtered Form IV DataFrame to add depot and schedule type information from.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            pd.DataFrame: Trip DataFrame with depot and schedule type information added.</span>
+<span class="sd">                New columns:</span>
+<span class="sd">                - &#39;Depot Identifier&#39;: Depot name (str, e.g., &#39;Depot-08&#39;)</span>
+<span class="sd">                - &#39;Schedule Type Identifier&#39;: Schedule type (str, e.g., &#39;Day Out&#39;)</span>
+<span class="sd">                Merged on &#39;Schedule Number&#39; (left join).</span>
+<span class="sd">                Missing values: NaN if schedule not found in Form IV.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            ValueError: If filtered Form IV DataFrame is not provided.</span>
+<span class="sd">        </span>
+<span class="sd">        Example:</span>
+<span class="sd">            &gt;&gt;&gt; preprocessor = ScheduleDataPreprocessor(...)</span>
+<span class="sd">            &gt;&gt;&gt; trip_df = preprocessor.filter_trip_data(...)</span>
+<span class="sd">            &gt;&gt;&gt; filtered_form4 = preprocessor.filter_by_depot_and_schedule_type(...)</span>
+<span class="sd">            &gt;&gt;&gt; trip_df = preprocessor.add_depot_schedule_info(trip_df, filtered_form4)</span>
+<span class="sd">            &gt;&gt;&gt; </span>
+<span class="sd">            &gt;&gt;&gt; print(f&quot;Depot distribution:&quot;)</span>
+<span class="sd">            &gt;&gt;&gt; print(trip_df[&#39;Depot Identifier&#39;].value_counts())</span>
+<span class="sd">            &gt;&gt;&gt; print(f&quot;Schedule type distribution:&quot;)</span>
+<span class="sd">            &gt;&gt;&gt; print(trip_df[&#39;Schedule Type Identifier&#39;].value_counts())</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="c1"># Add depot identifier</span>
+        <span class="n">depot_mapping</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">active_form4</span><span class="p">[</span><span class="s1">&#39;Schedule No&#39;</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">active_form4</span><span class="p">[</span><span class="s1">&#39;Depot&#39;</span><span class="p">]))</span>
+        <span class="n">trip_df</span><span class="p">[</span><span class="s1">&#39;Depot Identifier&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">trip_df</span><span class="p">[</span><span class="s1">&#39;Schedule Number&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">depot_mapping</span><span class="p">)</span>
+
+        <span class="c1"># Add Schedule Type identifier</span>
+        <span class="n">schedule_type_mapping</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">active_form4</span><span class="p">[</span><span class="s1">&#39;Schedule No&#39;</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">active_form4</span><span class="p">[</span><span class="s1">&#39;Schedule Type&#39;</span><span class="p">]))</span>
+        <span class="n">trip_df</span><span class="p">[</span><span class="s1">&#39;Schedule Type Identifier&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">trip_df</span><span class="p">[</span><span class="s1">&#39;Schedule Number&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">schedule_type_mapping</span><span class="p">)</span> 
+
+        <span class="k">return</span> <span class="n">trip_df</span></div>
+    
+<div class="viewcode-block" id="ScheduleDataPreprocessor.process_complete"><a class="viewcode-back" href="../preprocessing.html#data_preprocessing_pipeline.ScheduleDataPreprocessor.process_complete">[docs]</a>    <span class="k">def</span> <span class="nf">process_complete</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span>
+                        <span class="n">depot_list</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+                        <span class="n">schedule_types</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+                        <span class="n">route_prefix</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+                        <span class="n">remove_missing_coords</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Run the complete data processing pipeline.</span>
+<span class="sd">        </span>
+<span class="sd">        Executes all preprocessing steps in sequence:</span>
+<span class="sd">        1. Load data from all configured sources</span>
+<span class="sd">        2. Clean Active Form IV and Schedule Trip Master</span>
+<span class="sd">        3. Filter by depot and schedule types</span>
+<span class="sd">        4. Find common schedules between datasets</span>
+<span class="sd">        5. Filter trip data to common schedules</span>
+<span class="sd">        6. Add depot identifier</span>
+<span class="sd">        7. Add location information (lat/lon)</span>
+<span class="sd">        8. Remove schedules with missing coordinates (if requested)</span>
+<span class="sd">        9. Prepare time data</span>
+<span class="sd">        10. Filter by route prefix (if specified)</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            depot_list (List[str]): List of depot names to filter by.</span>
+<span class="sd">                Examples: [&#39;Depot-08&#39;, &#39;Depot-17&#39;, &#39;Depot-26&#39;].</span>
+<span class="sd">                Format: &#39;Depot-XX&#39; where XX is zero-padded depot number.</span>
+<span class="sd">            </span>
+<span class="sd">            schedule_types (List[str]): List of schedule types to filter by.</span>
+<span class="sd">                Examples: [&#39;General Shift&#39;, &#39;Day Out&#39;, &#39;Night Out&#39;].</span>
+<span class="sd">                Common types: &#39;General Shift&#39;, &#39;Day Out&#39;, &#39;Night Out&#39;,</span>
+<span class="sd">                &#39;Late General Shift&#39;, &#39;Night Service&#39;.</span>
+<span class="sd">            </span>
+<span class="sd">            route_prefix (Optional[str]): Optional route prefix to filter by.</span>
+<span class="sd">                Default: None (no route filtering).</span>
+<span class="sd">                Examples: &#39;K-2&#39;, &#39;221&#39;, &#39;HSS&#39;.</span>
+<span class="sd">                If provided, only trips with Route Number starting with prefix are included.</span>
+<span class="sd">            </span>
+<span class="sd">            remove_missing_coords (bool): Whether to remove schedules with missing coordinates.</span>
+<span class="sd">                Default: True.</span>
+<span class="sd">                If True, schedules with any missing coordinate data are removed.</span>
+<span class="sd">                If False, schedules with missing coordinates are kept (may cause issues downstream).</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            pd.DataFrame: Fully processed trip DataFrame ready for analysis.</span>
+<span class="sd">                Columns include:</span>
+<span class="sd">                - &#39;Schedule Number&#39;, &#39;Trip Sequence&#39;, &#39;Route Number&#39;, &#39;Direction&#39;</span>
+<span class="sd">                - &#39;Start Time&#39;, &#39;End Time&#39; (datetime)</span>
+<span class="sd">                - &#39;Start Bus Stop ID&#39;, &#39;End Bus Stop ID&#39;</span>
+<span class="sd">                - &#39;start_lat&#39;, &#39;start_lon&#39;, &#39;end_lat&#39;, &#39;end_lon&#39; (coordinates)</span>
+<span class="sd">                - &#39;Trip Duration (min)&#39; (float)</span>
+<span class="sd">                - &#39;Trip ID&#39; (str)</span>
+<span class="sd">                - &#39;Depot Identifier&#39; (str)</span>
+<span class="sd">                Sorted by Schedule Number and Trip Sequence.</span>
+<span class="sd">        </span>
+<span class="sd">        Raises:</span>
+<span class="sd">            ValueError: If required data files are not loaded.</span>
+<span class="sd">            FileNotFoundError: If data files are not found.</span>
+<span class="sd">        </span>
+<span class="sd">        Example:</span>
+<span class="sd">            &gt;&gt;&gt; preprocessor = ScheduleDataPreprocessor(</span>
+<span class="sd">            ...     active_form4_path=&quot;Data/BMTC/Active Form IV (3).xlsx&quot;,</span>
+<span class="sd">            ...     gtfs_routes_path=&quot;Data/GTFS/routes.txt&quot;,</span>
+<span class="sd">            ...     gtfs_trips_path=&quot;Data/GTFS/trips.txt&quot;,</span>
+<span class="sd">            ...     gtfs_stop_times_path=&quot;Data/GTFS/stop_times.txt&quot;,</span>
+<span class="sd">            ...     gtfs_stops_path=&quot;Data/GTFS/stops.txt&quot;</span>
+<span class="sd">            ... )</span>
+<span class="sd">            &gt;&gt;&gt; </span>
+<span class="sd">            &gt;&gt;&gt; processed_data = preprocessor.process_complete(</span>
+<span class="sd">            ...     depot_list=[&quot;Depot-08&quot;, &quot;Depot-17&quot;, &quot;Depot-26&quot;],</span>
+<span class="sd">            ...     schedule_types=[&quot;Day Out&quot;],</span>
+<span class="sd">            ...     route_prefix=&quot;K-2&quot;,</span>
+<span class="sd">            ...     remove_missing_coords=True</span>
+<span class="sd">            ... )</span>
+<span class="sd">            &gt;&gt;&gt; </span>
+<span class="sd">            &gt;&gt;&gt; print(f&quot;Processed {len(processed_data)} trips&quot;)</span>
+<span class="sd">            &gt;&gt;&gt; print(f&quot;Across {processed_data[&#39;Schedule Number&#39;].nunique()} schedules&quot;)</span>
+<span class="sd">            &gt;&gt;&gt; print(f&quot;From {processed_data[&#39;Depot Identifier&#39;].nunique()} depots&quot;)</span>
+<span class="sd">            &gt;&gt;&gt; </span>
+<span class="sd">            &gt;&gt;&gt; # Save processed data</span>
+<span class="sd">            &gt;&gt;&gt; processed_data.to_csv(&quot;processed_schedules.csv&quot;, index=False)</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="c1"># Load data</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">load_data</span><span class="p">()</span>
+        
+        <span class="c1"># Clean data</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">clean_active_form4</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">clean_schedule_trip_master</span><span class="p">()</span>
+        
+        <span class="c1"># Filter by depot and schedule type</span>
+        <span class="n">filtered_form4</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">filter_by_depot_and_schedule_type</span><span class="p">(</span><span class="n">depot_list</span><span class="p">,</span> <span class="n">schedule_types</span><span class="p">)</span>
+        <span class="n">unique_schedules</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_unique_schedule_numbers</span><span class="p">(</span><span class="n">filtered_form4</span><span class="p">)</span>
+        <span class="n">common_schedules</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_common_schedules</span><span class="p">(</span><span class="n">unique_schedules</span><span class="p">)</span>
+        
+        <span class="c1"># Filter trip data</span>
+        <span class="n">trip_df</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">filter_trip_data</span><span class="p">(</span><span class="n">common_schedules</span><span class="p">)</span>
+        
+        <span class="c1"># Add depot and schedule type information</span>
+        <span class="n">trip_df</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">add_depot_schedule_info</span><span class="p">(</span><span class="n">trip_df</span><span class="p">)</span>
+        
+        <span class="c1"># Add location information</span>
+        <span class="n">trip_df</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">add_location_info</span><span class="p">(</span><span class="n">trip_df</span><span class="p">)</span>
+        
+        <span class="c1"># Remove schedules with missing coordinates if requested</span>
+        <span class="k">if</span> <span class="n">remove_missing_coords</span><span class="p">:</span>
+            <span class="n">trip_df</span><span class="p">,</span> <span class="n">removed_df</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">remove_schedules_with_missing_coords</span><span class="p">(</span><span class="n">trip_df</span><span class="p">)</span>
+            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">removed_df</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Removed </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">removed_df</span><span class="p">)</span><span class="si">}</span><span class="s2"> trips from </span><span class="si">{</span><span class="n">removed_df</span><span class="p">[</span><span class="s1">&#39;Schedule Number&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">nunique</span><span class="p">()</span><span class="si">}</span><span class="s2"> schedules&quot;</span><span class="p">)</span>
+        
+        <span class="c1"># Prepare time data</span>
+        <span class="n">trip_df</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">prepare_time_data</span><span class="p">(</span><span class="n">trip_df</span><span class="p">)</span>
+        
+        <span class="c1"># Filter by route if specified</span>
+        <span class="k">if</span> <span class="n">route_prefix</span><span class="p">:</span>
+            <span class="n">trip_df</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">filter_by_route_number</span><span class="p">(</span><span class="n">trip_df</span><span class="p">,</span> <span class="n">route_prefix</span><span class="p">)</span>
+        
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Complete processing finished: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">trip_df</span><span class="p">)</span><span class="si">}</span><span class="s2"> trips ready&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">trip_df</span></div></div>
+</pre></div>
+
+            <div class="clearer"></div>
+          </div>
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="main navigation">
+        <div class="sphinxsidebarwrapper">
+<div id="searchbox" style="display: none" role="search">
+  <h3 id="searchlabel">Quick search</h3>
+    <div class="searchformwrapper">
+    <form class="search" action="../search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</div>
+<script>document.getElementById('searchbox').style.display = "block"</script>
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="related" role="navigation" aria-label="related navigation">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="../genindex.html" title="General Index"
+             >index</a></li>
+        <li class="right" >
+          <a href="../py-modindex.html" title="Python Module Index"
+             >modules</a> |</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Transport Stack Data Pipelines 1.0.0 documentation</a> &#187;</li>
+          <li class="nav-item nav-item-1"><a href="index.html" >Module code</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">data_preprocessing_pipeline</a></li> 
+      </ul>
+    </div>
+    <div class="footer" role="contentinfo">
+        &#169; Copyright 2025, Transport Stack.
+      Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 5.0.2.
+    </div>
+  </body>
+</html>

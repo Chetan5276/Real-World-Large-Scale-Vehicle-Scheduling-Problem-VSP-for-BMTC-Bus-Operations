@@ -1,0 +1,1019 @@
+
+<!DOCTYPE html>
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>data_analytics_pipeline &#8212; Transport Stack Data Pipelines 1.0.0 documentation</title>
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css" />
+    <link rel="stylesheet" type="text/css" href="../_static/classic.css" />
+    
+    <script data-url_root="../" id="documentation_options" src="../_static/documentation_options.js"></script>
+    <script src="../_static/jquery.js"></script>
+    <script src="../_static/underscore.js"></script>
+    <script src="../_static/_sphinx_javascript_frameworks_compat.js"></script>
+    <script src="../_static/doctools.js"></script>
+    
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" /> 
+  </head><body>
+    <div class="related" role="navigation" aria-label="related navigation">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="../genindex.html" title="General Index"
+             accesskey="I">index</a></li>
+        <li class="right" >
+          <a href="../py-modindex.html" title="Python Module Index"
+             >modules</a> |</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Transport Stack Data Pipelines 1.0.0 documentation</a> &#187;</li>
+          <li class="nav-item nav-item-1"><a href="index.html" accesskey="U">Module code</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">data_analytics_pipeline</a></li> 
+      </ul>
+    </div>  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          <div class="body" role="main">
+            
+  <h1>Source code for data_analytics_pipeline</h1><div class="highlight"><pre>
+<span></span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">Data Analytics Pipeline for Schedule and Trip Data.</span>
+
+<span class="sd">This module provides comprehensive analytics capabilities:</span>
+<span class="sd">- Utilization and Idleness Analysis</span>
+<span class="sd">- Distance Analysis (Trip, Deadhead, Depot, Interlining)</span>
+<span class="sd">- Route Analysis and Frequency</span>
+<span class="sd">- Schedule Classification with thresholds</span>
+<span class="sd">- Multi-depot Analysis</span>
+<span class="sd">- Visualization (Gantt charts, plots)</span>
+<span class="sd">&quot;&quot;&quot;</span>
+
+<span class="kn">import</span> <span class="nn">pandas</span> <span class="k">as</span> <span class="nn">pd</span>
+<span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
+<span class="kn">from</span> <span class="nn">typing</span> <span class="kn">import</span> <span class="n">List</span><span class="p">,</span> <span class="n">Dict</span><span class="p">,</span> <span class="n">Set</span><span class="p">,</span> <span class="n">Tuple</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Union</span>
+<span class="kn">from</span> <span class="nn">datetime</span> <span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timedelta</span>
+<span class="kn">import</span> <span class="nn">logging</span>
+<span class="kn">from</span> <span class="nn">math</span> <span class="kn">import</span> <span class="n">radians</span><span class="p">,</span> <span class="n">sin</span><span class="p">,</span> <span class="n">cos</span><span class="p">,</span> <span class="n">sqrt</span><span class="p">,</span> <span class="n">atan2</span>
+<span class="kn">import</span> <span class="nn">matplotlib.pyplot</span> <span class="k">as</span> <span class="nn">plt</span>
+<span class="kn">import</span> <span class="nn">matplotlib.dates</span> <span class="k">as</span> <span class="nn">mdates</span>
+<span class="kn">import</span> <span class="nn">matplotlib.colors</span> <span class="k">as</span> <span class="nn">mcolors</span>
+<span class="kn">import</span> <span class="nn">seaborn</span> <span class="k">as</span> <span class="nn">sns</span>
+<span class="kn">import</span> <span class="nn">plotly.express</span> <span class="k">as</span> <span class="nn">px</span>
+<span class="kn">import</span> <span class="nn">webbrowser</span>
+
+<span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="UtilizationAnalyzer"><a class="viewcode-back" href="../analytics.html#data_analytics_pipeline.UtilizationAnalyzer">[docs]</a><span class="k">class</span> <span class="nc">UtilizationAnalyzer</span><span class="p">:</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Analyzer for vehicle utilization and idleness across schedules.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    
+<div class="viewcode-block" id="UtilizationAnalyzer.__init__"><a class="viewcode-back" href="../analytics.html#data_analytics_pipeline.UtilizationAnalyzer.__init__">[docs]</a>    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">trip_data</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Initialize Utilization Analyzer.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            trip_data: DataFrame with trip data including Schedule Number, Start Time, End Time</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span> <span class="o">=</span> <span class="n">trip_data</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        
+        <span class="c1"># Ensure time columns are datetime</span>
+        <span class="k">if</span> <span class="s1">&#39;Start Time&#39;</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span><span class="p">[</span><span class="s1">&#39;Start Time&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">to_datetime</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span><span class="p">[</span><span class="s1">&#39;Start Time&#39;</span><span class="p">],</span> <span class="nb">format</span><span class="o">=</span><span class="s1">&#39;%H:%M:%S&#39;</span><span class="p">,</span> <span class="n">errors</span><span class="o">=</span><span class="s1">&#39;coerce&#39;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="s1">&#39;End Time&#39;</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span><span class="p">[</span><span class="s1">&#39;End Time&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">to_datetime</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span><span class="p">[</span><span class="s1">&#39;End Time&#39;</span><span class="p">],</span> <span class="nb">format</span><span class="o">=</span><span class="s1">&#39;%H:%M:%S&#39;</span><span class="p">,</span> <span class="n">errors</span><span class="o">=</span><span class="s1">&#39;coerce&#39;</span><span class="p">)</span>
+        
+        <span class="bp">self</span><span class="o">.</span><span class="n">utilization_df</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">idleness_df</span> <span class="o">=</span> <span class="kc">None</span></div>
+    
+<div class="viewcode-block" id="UtilizationAnalyzer.compute_utilization_per_schedule"><a class="viewcode-back" href="../analytics.html#data_analytics_pipeline.UtilizationAnalyzer.compute_utilization_per_schedule">[docs]</a>    <span class="k">def</span> <span class="nf">compute_utilization_per_schedule</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">]:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Compute vehicle utilization and idleness rate for each schedule.</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            Tuple of (utilization_df, idleness_df)</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span><span class="o">.</span><span class="n">empty</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;No trip data to compute utilization&quot;</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(),</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">()</span>
+        
+        <span class="n">utilization_list</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">idleness_list</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">depot_schedules</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span><span class="p">[</span><span class="s1">&#39;Schedule Number&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">unique</span><span class="p">()</span>
+        
+        <span class="k">for</span> <span class="n">schedule</span> <span class="ow">in</span> <span class="n">depot_schedules</span><span class="p">:</span>
+            <span class="n">schedule_data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span><span class="p">[</span><span class="s1">&#39;Schedule Number&#39;</span><span class="p">]</span> <span class="o">==</span> <span class="n">schedule</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+            <span class="n">schedule_data</span> <span class="o">=</span> <span class="n">schedule_data</span><span class="o">.</span><span class="n">sort_values</span><span class="p">(</span><span class="s1">&#39;Trip Sequence&#39;</span><span class="p">)</span>
+            
+            <span class="n">starts</span> <span class="o">=</span> <span class="n">schedule_data</span><span class="p">[</span><span class="s1">&#39;Start Time&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+            <span class="n">ends</span> <span class="o">=</span> <span class="n">schedule_data</span><span class="p">[</span><span class="s1">&#39;End Time&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+            
+            <span class="c1"># Trip durations</span>
+            <span class="n">ends_adjusted</span> <span class="o">=</span> <span class="n">ends</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">ends</span> <span class="o">&gt;=</span> <span class="n">starts</span><span class="p">,</span> <span class="n">ends</span> <span class="o">+</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">days</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span>
+            <span class="n">trip_durations</span> <span class="o">=</span> <span class="p">(</span><span class="n">ends_adjusted</span> <span class="o">-</span> <span class="n">starts</span><span class="p">)</span><span class="o">.</span><span class="n">dt</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">()</span> <span class="o">/</span> <span class="mi">60</span>  <span class="c1"># minutes</span>
+            
+            <span class="c1"># Idle durations</span>
+            <span class="n">prev_ends</span> <span class="o">=</span> <span class="n">ends</span><span class="o">.</span><span class="n">shift</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+            <span class="n">prev_starts</span> <span class="o">=</span> <span class="n">starts</span><span class="o">.</span><span class="n">shift</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+            <span class="n">prev_ends</span> <span class="o">=</span> <span class="n">prev_ends</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">prev_ends</span> <span class="o">&gt;=</span> <span class="n">prev_starts</span><span class="p">,</span> <span class="n">prev_ends</span> <span class="o">+</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">days</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span>
+            
+            <span class="n">idle_starts</span> <span class="o">=</span> <span class="n">starts</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+            <span class="n">idle_starts</span> <span class="o">=</span> <span class="n">idle_starts</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">idle_starts</span> <span class="o">&gt;=</span> <span class="n">prev_ends</span><span class="p">,</span> <span class="n">idle_starts</span> <span class="o">+</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">days</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span>
+            <span class="n">idle_durations</span> <span class="o">=</span> <span class="p">(</span><span class="n">idle_starts</span> <span class="o">-</span> <span class="n">prev_ends</span><span class="p">)</span><span class="o">.</span><span class="n">dt</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">()</span> <span class="o">/</span> <span class="mi">60</span>
+            
+            <span class="c1"># First trip has no idle</span>
+            <span class="n">idle_durations</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="mi">0</span>
+            
+            <span class="c1"># Calculate utilization</span>
+            <span class="n">actual_run_time</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">trip_durations</span><span class="p">)</span>
+            <span class="n">total_schedule_duration</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">trip_durations</span><span class="p">)</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">idle_durations</span><span class="p">)</span>
+            
+            <span class="n">utilization_rate</span> <span class="o">=</span> <span class="n">actual_run_time</span> <span class="o">/</span> <span class="n">total_schedule_duration</span> <span class="k">if</span> <span class="n">total_schedule_duration</span> <span class="k">else</span> <span class="mi">0</span>
+            
+            <span class="n">utilization_list</span><span class="o">.</span><span class="n">append</span><span class="p">({</span>
+                <span class="s1">&#39;Schedule Number&#39;</span><span class="p">:</span> <span class="n">schedule</span><span class="p">,</span>
+                <span class="s1">&#39;Utilization Rate&#39;</span><span class="p">:</span> <span class="n">utilization_rate</span><span class="p">,</span>
+                <span class="s1">&#39;Trip Duration (min)&#39;</span><span class="p">:</span> <span class="n">actual_run_time</span><span class="p">,</span>
+                <span class="s1">&#39;Idle Duration (min)&#39;</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">idle_durations</span><span class="p">),</span>
+                <span class="s1">&#39;Total Duration (min)&#39;</span><span class="p">:</span> <span class="n">total_schedule_duration</span>
+            <span class="p">})</span>
+            
+            <span class="n">idleness_list</span><span class="o">.</span><span class="n">append</span><span class="p">({</span>
+                <span class="s1">&#39;Schedule Number&#39;</span><span class="p">:</span> <span class="n">schedule</span><span class="p">,</span>
+                <span class="s1">&#39;Idleness Rate&#39;</span><span class="p">:</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">utilization_rate</span>
+            <span class="p">})</span>
+        
+        <span class="bp">self</span><span class="o">.</span><span class="n">utilization_df</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">utilization_list</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">idleness_df</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">idleness_list</span><span class="p">)</span>
+        
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Computed utilization for </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">utilization_df</span><span class="p">)</span><span class="si">}</span><span class="s2"> schedules&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">utilization_df</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">idleness_df</span></div>
+    
+<div class="viewcode-block" id="UtilizationAnalyzer.get_summary_statistics"><a class="viewcode-back" href="../analytics.html#data_analytics_pipeline.UtilizationAnalyzer.get_summary_statistics">[docs]</a>    <span class="k">def</span> <span class="nf">get_summary_statistics</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get summary statistics for utilization and idleness.</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            Dictionary with summary statistics</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">utilization_df</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">compute_utilization_per_schedule</span><span class="p">()</span>
+        
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">utilization_df</span><span class="o">.</span><span class="n">empty</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">{}</span>
+        
+        <span class="k">return</span> <span class="p">{</span>
+            <span class="s1">&#39;util_mean&#39;</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">utilization_df</span><span class="p">[</span><span class="s1">&#39;Utilization Rate&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">()),</span>
+            <span class="s1">&#39;util_median&#39;</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">utilization_df</span><span class="p">[</span><span class="s1">&#39;Utilization Rate&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">median</span><span class="p">()),</span>
+            <span class="s1">&#39;util_std&#39;</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">utilization_df</span><span class="p">[</span><span class="s1">&#39;Utilization Rate&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">std</span><span class="p">()),</span>
+            <span class="s1">&#39;util_min&#39;</span><span class="p">:</span> <span class="p">{</span>
+                <span class="s1">&#39;schedule&#39;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">utilization_df</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">utilization_df</span><span class="p">[</span><span class="s1">&#39;Utilization Rate&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">idxmin</span><span class="p">(),</span> <span class="s1">&#39;Schedule Number&#39;</span><span class="p">],</span>
+                <span class="s1">&#39;rate&#39;</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">utilization_df</span><span class="p">[</span><span class="s1">&#39;Utilization Rate&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">min</span><span class="p">())</span>
+            <span class="p">},</span>
+            <span class="s1">&#39;util_max&#39;</span><span class="p">:</span> <span class="p">{</span>
+                <span class="s1">&#39;schedule&#39;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">utilization_df</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">utilization_df</span><span class="p">[</span><span class="s1">&#39;Utilization Rate&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">idxmax</span><span class="p">(),</span> <span class="s1">&#39;Schedule Number&#39;</span><span class="p">],</span>
+                <span class="s1">&#39;rate&#39;</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">utilization_df</span><span class="p">[</span><span class="s1">&#39;Utilization Rate&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">max</span><span class="p">())</span>
+            <span class="p">},</span>
+            <span class="s1">&#39;idle_mean&#39;</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">idleness_df</span><span class="p">[</span><span class="s1">&#39;Idleness Rate&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">()),</span>
+            <span class="s1">&#39;idle_median&#39;</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">idleness_df</span><span class="p">[</span><span class="s1">&#39;Idleness Rate&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">median</span><span class="p">()),</span>
+        <span class="p">}</span></div>
+    
+<div class="viewcode-block" id="UtilizationAnalyzer.compute_hourly_utilization"><a class="viewcode-back" href="../analytics.html#data_analytics_pipeline.UtilizationAnalyzer.compute_hourly_utilization">[docs]</a>    <span class="k">def</span> <span class="nf">compute_hourly_utilization</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Compute hourly vehicle utilization.</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            DataFrame with hourly utilization counts</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span><span class="o">.</span><span class="n">empty</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">()</span>
+        
+        <span class="n">vehicle_count</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span><span class="p">[</span><span class="s1">&#39;Schedule Number&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">nunique</span><span class="p">()</span>
+        <span class="n">hours</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="mi">24</span><span class="p">))</span>
+        <span class="n">hourly_utilization</span> <span class="o">=</span> <span class="p">{</span><span class="n">hour</span><span class="p">:</span> <span class="nb">set</span><span class="p">()</span> <span class="k">for</span> <span class="n">hour</span> <span class="ow">in</span> <span class="n">hours</span><span class="p">}</span>
+        
+        <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">row</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span><span class="o">.</span><span class="n">iterrows</span><span class="p">():</span>
+            <span class="n">vehicle_id</span> <span class="o">=</span> <span class="n">row</span><span class="p">[</span><span class="s1">&#39;Schedule Number&#39;</span><span class="p">]</span>
+            <span class="n">start_hour</span> <span class="o">=</span> <span class="n">row</span><span class="p">[</span><span class="s1">&#39;Start Time&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">hour</span>
+            <span class="n">end_hour</span> <span class="o">=</span> <span class="n">row</span><span class="p">[</span><span class="s1">&#39;End Time&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">hour</span>
+            
+            <span class="k">for</span> <span class="n">hour</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">start_hour</span><span class="p">,</span> <span class="n">end_hour</span> <span class="o">+</span> <span class="mi">1</span><span class="p">):</span>
+                <span class="n">hourly_utilization</span><span class="p">[</span><span class="n">hour</span><span class="p">]</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">vehicle_id</span><span class="p">)</span>
+        
+        <span class="n">hourly_data</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">hour</span> <span class="ow">in</span> <span class="n">hours</span><span class="p">:</span>
+            <span class="n">active_count</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">hourly_utilization</span><span class="p">[</span><span class="n">hour</span><span class="p">])</span>
+            <span class="n">idle_count</span> <span class="o">=</span> <span class="n">vehicle_count</span> <span class="o">-</span> <span class="n">active_count</span>
+            <span class="n">hourly_data</span><span class="o">.</span><span class="n">append</span><span class="p">({</span>
+                <span class="s1">&#39;Hour&#39;</span><span class="p">:</span> <span class="n">hour</span><span class="p">,</span>
+                <span class="s1">&#39;Active Vehicles&#39;</span><span class="p">:</span> <span class="n">active_count</span><span class="p">,</span>
+                <span class="s1">&#39;Idle Vehicles&#39;</span><span class="p">:</span> <span class="n">idle_count</span><span class="p">,</span>
+                <span class="s1">&#39;Total Vehicles&#39;</span><span class="p">:</span> <span class="n">vehicle_count</span>
+            <span class="p">})</span>
+        
+        <span class="k">return</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">hourly_data</span><span class="p">)</span></div></div>
+
+
+<div class="viewcode-block" id="DistanceAnalyzer"><a class="viewcode-back" href="../analytics.html#data_analytics_pipeline.DistanceAnalyzer">[docs]</a><span class="k">class</span> <span class="nc">DistanceAnalyzer</span><span class="p">:</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Analyzer for distance calculations including trip, deadhead, depot, and interlining distances.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    
+<div class="viewcode-block" id="DistanceAnalyzer.__init__"><a class="viewcode-back" href="../analytics.html#data_analytics_pipeline.DistanceAnalyzer.__init__">[docs]</a>    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">trip_data</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span> <span class="n">depot_coordinates</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Initialize Distance Analyzer.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            trip_data: DataFrame with trip data including coordinates</span>
+<span class="sd">            depot_coordinates: Optional tuple of (depot_lat, depot_lon)</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span> <span class="o">=</span> <span class="n">trip_data</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">depot_coordinates</span> <span class="o">=</span> <span class="n">depot_coordinates</span>
+        
+        <span class="c1"># Validate required columns</span>
+        <span class="n">required_cols</span> <span class="o">=</span> <span class="p">[</span><span class="s1">&#39;start_lat&#39;</span><span class="p">,</span> <span class="s1">&#39;start_lon&#39;</span><span class="p">,</span> <span class="s1">&#39;end_lat&#39;</span><span class="p">,</span> <span class="s1">&#39;end_lon&#39;</span><span class="p">]</span>
+        <span class="n">missing_cols</span> <span class="o">=</span> <span class="p">[</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">required_cols</span> <span class="k">if</span> <span class="n">c</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span><span class="o">.</span><span class="n">columns</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">missing_cols</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Missing coordinate columns: </span><span class="si">{</span><span class="n">missing_cols</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span></div>
+    
+<div class="viewcode-block" id="DistanceAnalyzer.haversine"><a class="viewcode-back" href="../analytics.html#data_analytics_pipeline.DistanceAnalyzer.haversine">[docs]</a>    <span class="nd">@staticmethod</span>
+    <span class="k">def</span> <span class="nf">haversine</span><span class="p">(</span><span class="n">lat1</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">lon1</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">lat2</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">lon2</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">R</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">6371.0</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Calculate great-circle distance using Haversine formula.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            lat1, lon1, lat2, lon2: Coordinates in decimal degrees</span>
+<span class="sd">            R: Earth&#39;s radius in km</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            Distance in kilometers</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">lat1</span><span class="p">,</span> <span class="n">lon1</span><span class="p">,</span> <span class="n">lat2</span><span class="p">,</span> <span class="n">lon2</span> <span class="o">=</span> <span class="nb">map</span><span class="p">(</span><span class="n">radians</span><span class="p">,</span> <span class="p">[</span><span class="n">lat1</span><span class="p">,</span> <span class="n">lon1</span><span class="p">,</span> <span class="n">lat2</span><span class="p">,</span> <span class="n">lon2</span><span class="p">])</span>
+        <span class="n">dlat</span> <span class="o">=</span> <span class="n">lat2</span> <span class="o">-</span> <span class="n">lat1</span>
+        <span class="n">dlon</span> <span class="o">=</span> <span class="n">lon2</span> <span class="o">-</span> <span class="n">lon1</span>
+        <span class="n">a</span> <span class="o">=</span> <span class="n">sin</span><span class="p">(</span><span class="n">dlat</span> <span class="o">/</span> <span class="mi">2</span><span class="p">)</span><span class="o">**</span><span class="mi">2</span> <span class="o">+</span> <span class="n">cos</span><span class="p">(</span><span class="n">lat1</span><span class="p">)</span> <span class="o">*</span> <span class="n">cos</span><span class="p">(</span><span class="n">lat2</span><span class="p">)</span> <span class="o">*</span> <span class="n">sin</span><span class="p">(</span><span class="n">dlon</span> <span class="o">/</span> <span class="mi">2</span><span class="p">)</span><span class="o">**</span><span class="mi">2</span>
+        <span class="n">c</span> <span class="o">=</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">atan2</span><span class="p">(</span><span class="n">sqrt</span><span class="p">(</span><span class="n">a</span><span class="p">),</span> <span class="n">sqrt</span><span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">a</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">R</span> <span class="o">*</span> <span class="n">c</span></div>
+    
+<div class="viewcode-block" id="DistanceAnalyzer.haversine_vectorized"><a class="viewcode-back" href="../analytics.html#data_analytics_pipeline.DistanceAnalyzer.haversine_vectorized">[docs]</a>    <span class="nd">@staticmethod</span>
+    <span class="k">def</span> <span class="nf">haversine_vectorized</span><span class="p">(</span><span class="n">lat1</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">lon1</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> 
+                             <span class="n">lat2</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">lon2</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">R</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">6371.0</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Vectorized Haversine distance calculation.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            lat1, lon1, lat2, lon2: Coordinate arrays</span>
+<span class="sd">            R: Earth&#39;s radius in km</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            Distance array in kilometers</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">lat1</span><span class="p">,</span> <span class="n">lon1</span><span class="p">,</span> <span class="n">lat2</span><span class="p">,</span> <span class="n">lon2</span> <span class="o">=</span> <span class="nb">map</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">radians</span><span class="p">,</span> <span class="p">[</span><span class="n">lat1</span><span class="p">,</span> <span class="n">lon1</span><span class="p">,</span> <span class="n">lat2</span><span class="p">,</span> <span class="n">lon2</span><span class="p">])</span>
+        <span class="n">dlat</span> <span class="o">=</span> <span class="n">lat2</span> <span class="o">-</span> <span class="n">lat1</span>
+        <span class="n">dlon</span> <span class="o">=</span> <span class="n">lon2</span> <span class="o">-</span> <span class="n">lon1</span>
+        <span class="n">a</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sin</span><span class="p">(</span><span class="n">dlat</span> <span class="o">/</span> <span class="mi">2</span><span class="p">)</span><span class="o">**</span><span class="mi">2</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">cos</span><span class="p">(</span><span class="n">lat1</span><span class="p">)</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">cos</span><span class="p">(</span><span class="n">lat2</span><span class="p">)</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">sin</span><span class="p">(</span><span class="n">dlon</span> <span class="o">/</span> <span class="mi">2</span><span class="p">)</span><span class="o">**</span><span class="mi">2</span>
+        <span class="n">c</span> <span class="o">=</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">arcsin</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">a</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">R</span> <span class="o">*</span> <span class="n">c</span></div>
+    
+<div class="viewcode-block" id="DistanceAnalyzer.compute_trip_distances"><a class="viewcode-back" href="../analytics.html#data_analytics_pipeline.DistanceAnalyzer.compute_trip_distances">[docs]</a>    <span class="k">def</span> <span class="nf">compute_trip_distances</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Compute trip distances for all trips.</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            DataFrame with trip distances added</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">trip_data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        
+        <span class="n">trip_data</span><span class="p">[</span><span class="s1">&#39;Trip Distance (km)&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">trip_data</span><span class="o">.</span><span class="n">apply</span><span class="p">(</span>
+            <span class="k">lambda</span> <span class="n">row</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">haversine</span><span class="p">(</span>
+                <span class="n">row</span><span class="p">[</span><span class="s1">&#39;start_lat&#39;</span><span class="p">],</span> <span class="n">row</span><span class="p">[</span><span class="s1">&#39;start_lon&#39;</span><span class="p">],</span>
+                <span class="n">row</span><span class="p">[</span><span class="s1">&#39;end_lat&#39;</span><span class="p">],</span> <span class="n">row</span><span class="p">[</span><span class="s1">&#39;end_lon&#39;</span><span class="p">]</span>
+            <span class="p">),</span>
+            <span class="n">axis</span><span class="o">=</span><span class="mi">1</span>
+        <span class="p">)</span>
+        
+        <span class="k">return</span> <span class="n">trip_data</span></div>
+    
+<div class="viewcode-block" id="DistanceAnalyzer.compute_depot_distances"><a class="viewcode-back" href="../analytics.html#data_analytics_pipeline.DistanceAnalyzer.compute_depot_distances">[docs]</a>    <span class="k">def</span> <span class="nf">compute_depot_distances</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Compute depot pull-out and pull-in distances.</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            DataFrame with depot distances added</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">depot_coordinates</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;No depot coordinates provided, skipping depot distance calculation&quot;</span><span class="p">)</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        
+        <span class="n">trip_data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        <span class="n">depot_lat</span><span class="p">,</span> <span class="n">depot_lon</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">depot_coordinates</span>
+        
+        <span class="n">trip_data</span><span class="p">[</span><span class="s1">&#39;Pull Out Distance (km)&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">trip_data</span><span class="o">.</span><span class="n">apply</span><span class="p">(</span>
+            <span class="k">lambda</span> <span class="n">row</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">haversine</span><span class="p">(</span>
+                <span class="n">depot_lat</span><span class="p">,</span> <span class="n">depot_lon</span><span class="p">,</span>
+                <span class="n">row</span><span class="p">[</span><span class="s1">&#39;start_lat&#39;</span><span class="p">],</span> <span class="n">row</span><span class="p">[</span><span class="s1">&#39;start_lon&#39;</span><span class="p">]</span>
+            <span class="p">),</span>
+            <span class="n">axis</span><span class="o">=</span><span class="mi">1</span>
+        <span class="p">)</span>
+        
+        <span class="n">trip_data</span><span class="p">[</span><span class="s1">&#39;Pull In Distance (km)&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">trip_data</span><span class="o">.</span><span class="n">apply</span><span class="p">(</span>
+            <span class="k">lambda</span> <span class="n">row</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">haversine</span><span class="p">(</span>
+                <span class="n">row</span><span class="p">[</span><span class="s1">&#39;end_lat&#39;</span><span class="p">],</span> <span class="n">row</span><span class="p">[</span><span class="s1">&#39;end_lon&#39;</span><span class="p">],</span>
+                <span class="n">depot_lat</span><span class="p">,</span> <span class="n">depot_lon</span>
+            <span class="p">),</span>
+            <span class="n">axis</span><span class="o">=</span><span class="mi">1</span>
+        <span class="p">)</span>
+        
+        <span class="k">return</span> <span class="n">trip_data</span></div>
+    
+<div class="viewcode-block" id="DistanceAnalyzer.compute_interlining_distances"><a class="viewcode-back" href="../analytics.html#data_analytics_pipeline.DistanceAnalyzer.compute_interlining_distances">[docs]</a>    <span class="k">def</span> <span class="nf">compute_interlining_distances</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Compute interlining distances between consecutive trips in schedules.</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            Dictionary mapping schedule numbers to interlining distances</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">trip_data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        <span class="n">trip_data</span> <span class="o">=</span> <span class="n">trip_data</span><span class="o">.</span><span class="n">sort_values</span><span class="p">([</span><span class="s1">&#39;Schedule Number&#39;</span><span class="p">,</span> <span class="s1">&#39;Trip Sequence&#39;</span><span class="p">])</span>
+        
+        <span class="n">schedule_interlining</span> <span class="o">=</span> <span class="p">{}</span>
+        
+        <span class="k">for</span> <span class="n">schedule</span> <span class="ow">in</span> <span class="n">trip_data</span><span class="p">[</span><span class="s1">&#39;Schedule Number&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">unique</span><span class="p">():</span>
+            <span class="n">schedule_trips</span> <span class="o">=</span> <span class="n">trip_data</span><span class="p">[</span><span class="n">trip_data</span><span class="p">[</span><span class="s1">&#39;Schedule Number&#39;</span><span class="p">]</span> <span class="o">==</span> <span class="n">schedule</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+            
+            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">schedule_trips</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="mi">1</span><span class="p">:</span>
+                <span class="n">schedule_interlining</span><span class="p">[</span><span class="n">schedule</span><span class="p">]</span> <span class="o">=</span> <span class="mf">0.0</span>
+                <span class="k">continue</span>
+            
+            <span class="n">interlining_distance</span> <span class="o">=</span> <span class="mf">0.0</span>
+            <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">schedule_trips</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">):</span>
+                <span class="n">current_trip</span> <span class="o">=</span> <span class="n">schedule_trips</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
+                <span class="n">next_trip</span> <span class="o">=</span> <span class="n">schedule_trips</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span>
+                
+                <span class="n">distance</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">haversine</span><span class="p">(</span>
+                    <span class="n">current_trip</span><span class="p">[</span><span class="s1">&#39;end_lat&#39;</span><span class="p">],</span> <span class="n">current_trip</span><span class="p">[</span><span class="s1">&#39;end_lon&#39;</span><span class="p">],</span>
+                    <span class="n">next_trip</span><span class="p">[</span><span class="s1">&#39;start_lat&#39;</span><span class="p">],</span> <span class="n">next_trip</span><span class="p">[</span><span class="s1">&#39;start_lon&#39;</span><span class="p">]</span>
+                <span class="p">)</span>
+                <span class="n">interlining_distance</span> <span class="o">+=</span> <span class="n">distance</span>
+            
+            <span class="n">schedule_interlining</span><span class="p">[</span><span class="n">schedule</span><span class="p">]</span> <span class="o">=</span> <span class="n">interlining_distance</span>
+        
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Computed interlining distances for </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">schedule_interlining</span><span class="p">)</span><span class="si">}</span><span class="s2"> schedules&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">schedule_interlining</span></div>
+    
+<div class="viewcode-block" id="DistanceAnalyzer.compute_schedule_distance_summary"><a class="viewcode-back" href="../analytics.html#data_analytics_pipeline.DistanceAnalyzer.compute_schedule_distance_summary">[docs]</a>    <span class="k">def</span> <span class="nf">compute_schedule_distance_summary</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Compute comprehensive distance summary for each schedule.</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            DataFrame with distance metrics per schedule</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">trip_data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">compute_trip_distances</span><span class="p">()</span>
+        
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">depot_coordinates</span><span class="p">:</span>
+            <span class="n">trip_data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">compute_depot_distances</span><span class="p">()</span>
+        
+        <span class="n">interlining_distances</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">compute_interlining_distances</span><span class="p">()</span>
+        
+        <span class="n">schedule_summary</span> <span class="o">=</span> <span class="p">[]</span>
+        
+        <span class="k">for</span> <span class="n">schedule</span> <span class="ow">in</span> <span class="n">trip_data</span><span class="p">[</span><span class="s1">&#39;Schedule Number&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">unique</span><span class="p">():</span>
+            <span class="n">schedule_trips</span> <span class="o">=</span> <span class="n">trip_data</span><span class="p">[</span><span class="n">trip_data</span><span class="p">[</span><span class="s1">&#39;Schedule Number&#39;</span><span class="p">]</span> <span class="o">==</span> <span class="n">schedule</span><span class="p">]</span>
+            
+            <span class="c1"># Identify depot trips</span>
+            <span class="n">depot_pattern</span> <span class="o">=</span> <span class="sa">r</span><span class="s1">&#39;^D\d+|^F\d+&#39;</span>
+            <span class="n">depot_trips</span> <span class="o">=</span> <span class="n">schedule_trips</span><span class="p">[</span>
+                <span class="n">schedule_trips</span><span class="p">[</span><span class="s1">&#39;Start Bus Stop ID&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">depot_pattern</span><span class="p">,</span> <span class="n">na</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span> <span class="o">|</span>
+                <span class="n">schedule_trips</span><span class="p">[</span><span class="s1">&#39;End Bus Stop ID&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">depot_pattern</span><span class="p">,</span> <span class="n">na</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+            <span class="p">]</span>
+            <span class="n">non_depot_trips</span> <span class="o">=</span> <span class="n">schedule_trips</span><span class="p">[</span>
+                <span class="o">~</span><span class="n">schedule_trips</span><span class="p">[</span><span class="s1">&#39;Start Bus Stop ID&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">depot_pattern</span><span class="p">,</span> <span class="n">na</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span> <span class="o">&amp;</span>
+                <span class="o">~</span><span class="n">schedule_trips</span><span class="p">[</span><span class="s1">&#39;End Bus Stop ID&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">depot_pattern</span><span class="p">,</span> <span class="n">na</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+            <span class="p">]</span>
+            
+            <span class="n">summary</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="s1">&#39;Schedule Number&#39;</span><span class="p">:</span> <span class="n">schedule</span><span class="p">,</span>
+                <span class="s1">&#39;Total Trips&#39;</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">schedule_trips</span><span class="p">),</span>
+                <span class="s1">&#39;Depot Trips&#39;</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">depot_trips</span><span class="p">),</span>
+                <span class="s1">&#39;Non-Depot Trips&#39;</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">non_depot_trips</span><span class="p">),</span>
+                <span class="s1">&#39;Trip Distance (km)&#39;</span><span class="p">:</span> <span class="n">non_depot_trips</span><span class="p">[</span><span class="s1">&#39;Trip Distance (km)&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="k">if</span> <span class="s1">&#39;Trip Distance (km)&#39;</span> <span class="ow">in</span> <span class="n">non_depot_trips</span><span class="o">.</span><span class="n">columns</span> <span class="k">else</span> <span class="mi">0</span><span class="p">,</span>
+                <span class="s1">&#39;Interlining Distance (km)&#39;</span><span class="p">:</span> <span class="n">interlining_distances</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">schedule</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">),</span>
+            <span class="p">}</span>
+            
+            <span class="k">if</span> <span class="s1">&#39;Pull Out Distance (km)&#39;</span> <span class="ow">in</span> <span class="n">trip_data</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+                <span class="n">summary</span><span class="p">[</span><span class="s1">&#39;Pull Out Distance (km)&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">depot_trips</span><span class="p">[</span><span class="s1">&#39;Pull Out Distance (km)&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
+                <span class="n">summary</span><span class="p">[</span><span class="s1">&#39;Pull In Distance (km)&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">depot_trips</span><span class="p">[</span><span class="s1">&#39;Pull In Distance (km)&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
+            
+            <span class="n">schedule_summary</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">summary</span><span class="p">)</span>
+        
+        <span class="k">return</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">schedule_summary</span><span class="p">)</span></div></div>
+
+
+<div class="viewcode-block" id="RouteAnalyzer"><a class="viewcode-back" href="../analytics.html#data_analytics_pipeline.RouteAnalyzer">[docs]</a><span class="k">class</span> <span class="nc">RouteAnalyzer</span><span class="p">:</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Analyzer for route-level analysis including frequency and timetable generation.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    
+<div class="viewcode-block" id="RouteAnalyzer.__init__"><a class="viewcode-back" href="../analytics.html#data_analytics_pipeline.RouteAnalyzer.__init__">[docs]</a>    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">trip_data</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Initialize Route Analyzer.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            trip_data: DataFrame with trip data</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span> <span class="o">=</span> <span class="n">trip_data</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span></div>
+    
+<div class="viewcode-block" id="RouteAnalyzer.compute_route_frequency"><a class="viewcode-back" href="../analytics.html#data_analytics_pipeline.RouteAnalyzer.compute_route_frequency">[docs]</a>    <span class="k">def</span> <span class="nf">compute_route_frequency</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">route_prefix</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Compute frequency analysis for routes.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            route_prefix: Optional route prefix to filter by</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            DataFrame with frequency statistics</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">trip_data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        
+        <span class="k">if</span> <span class="n">route_prefix</span><span class="p">:</span>
+            <span class="n">trip_data</span> <span class="o">=</span> <span class="n">trip_data</span><span class="p">[</span><span class="n">trip_data</span><span class="p">[</span><span class="s1">&#39;Route Number&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">route_prefix</span><span class="p">,</span> <span class="n">na</span><span class="o">=</span><span class="kc">False</span><span class="p">)]</span>
+        
+        <span class="c1"># Create timetable structure</span>
+        <span class="n">timetable</span> <span class="o">=</span> <span class="n">trip_data</span><span class="o">.</span><span class="n">melt</span><span class="p">(</span>
+            <span class="n">id_vars</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;Schedule Number&#39;</span><span class="p">,</span> <span class="s1">&#39;Trip Sequence&#39;</span><span class="p">,</span> <span class="s1">&#39;Direction&#39;</span><span class="p">,</span> <span class="s1">&#39;Route Number&#39;</span><span class="p">],</span>
+            <span class="n">value_vars</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;Start Time&#39;</span><span class="p">,</span> <span class="s1">&#39;End Time&#39;</span><span class="p">],</span>
+            <span class="n">var_name</span><span class="o">=</span><span class="s1">&#39;StopType&#39;</span><span class="p">,</span>
+            <span class="n">value_name</span><span class="o">=</span><span class="s1">&#39;Time&#39;</span>
+        <span class="p">)</span>
+        
+        <span class="c1"># Map stop types to actual stop IDs</span>
+        <span class="n">timetable</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">timetable</span><span class="p">[</span><span class="s1">&#39;StopType&#39;</span><span class="p">]</span> <span class="o">==</span> <span class="s1">&#39;Start Time&#39;</span><span class="p">,</span> <span class="s1">&#39;Stop&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">trip_data</span><span class="p">[</span><span class="s1">&#39;Start Bus Stop ID&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">values</span>
+        <span class="n">timetable</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">timetable</span><span class="p">[</span><span class="s1">&#39;StopType&#39;</span><span class="p">]</span> <span class="o">==</span> <span class="s1">&#39;End Time&#39;</span><span class="p">,</span> <span class="s1">&#39;Stop&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">trip_data</span><span class="p">[</span><span class="s1">&#39;End Bus Stop ID&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">values</span>
+        
+        <span class="c1"># Convert to datetime</span>
+        <span class="n">timetable</span><span class="p">[</span><span class="s1">&#39;Time&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">to_datetime</span><span class="p">(</span><span class="n">timetable</span><span class="p">[</span><span class="s1">&#39;Time&#39;</span><span class="p">])</span>
+        
+        <span class="c1"># Compute frequency for each stop-direction combination</span>
+        <span class="n">frequency_list</span> <span class="o">=</span> <span class="p">[]</span>
+        
+        <span class="k">for</span> <span class="n">stop</span> <span class="ow">in</span> <span class="n">timetable</span><span class="p">[</span><span class="s1">&#39;Stop&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">dropna</span><span class="p">()</span><span class="o">.</span><span class="n">unique</span><span class="p">():</span>
+            <span class="k">for</span> <span class="n">direction</span> <span class="ow">in</span> <span class="n">timetable</span><span class="p">[</span><span class="s1">&#39;Direction&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">dropna</span><span class="p">()</span><span class="o">.</span><span class="n">unique</span><span class="p">():</span>
+                <span class="n">stop_timetable</span> <span class="o">=</span> <span class="n">timetable</span><span class="p">[</span>
+                    <span class="p">(</span><span class="n">timetable</span><span class="p">[</span><span class="s1">&#39;Stop&#39;</span><span class="p">]</span> <span class="o">==</span> <span class="n">stop</span><span class="p">)</span> <span class="o">&amp;</span> 
+                    <span class="p">(</span><span class="n">timetable</span><span class="p">[</span><span class="s1">&#39;Direction&#39;</span><span class="p">]</span> <span class="o">==</span> <span class="n">direction</span><span class="p">)</span>
+                <span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+                
+                <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">stop_timetable</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
+                    <span class="k">continue</span>
+                
+                <span class="n">stop_timetable</span> <span class="o">=</span> <span class="n">stop_timetable</span><span class="o">.</span><span class="n">sort_values</span><span class="p">(</span><span class="s1">&#39;Time&#39;</span><span class="p">)</span>
+                <span class="n">time_diffs</span> <span class="o">=</span> <span class="n">stop_timetable</span><span class="p">[</span><span class="s1">&#39;Time&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">diff</span><span class="p">()</span><span class="o">.</span><span class="n">dt</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">()</span> <span class="o">/</span> <span class="mi">60</span>  <span class="c1"># minutes</span>
+                <span class="n">time_diffs</span> <span class="o">=</span> <span class="n">time_diffs</span><span class="p">[</span><span class="n">time_diffs</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">]</span>  <span class="c1"># Remove first NaN</span>
+                
+                <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">time_diffs</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                    <span class="k">continue</span>
+                
+                <span class="n">avg_frequency</span> <span class="o">=</span> <span class="n">time_diffs</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
+                <span class="n">min_frequency</span> <span class="o">=</span> <span class="n">time_diffs</span><span class="o">.</span><span class="n">min</span><span class="p">()</span>
+                <span class="n">max_frequency</span> <span class="o">=</span> <span class="n">time_diffs</span><span class="o">.</span><span class="n">max</span><span class="p">()</span>
+                
+                <span class="n">frequency_list</span><span class="o">.</span><span class="n">append</span><span class="p">({</span>
+                    <span class="s1">&#39;Stop&#39;</span><span class="p">:</span> <span class="n">stop</span><span class="p">,</span>
+                    <span class="s1">&#39;Direction&#39;</span><span class="p">:</span> <span class="n">direction</span><span class="p">,</span>
+                    <span class="s1">&#39;Average Frequency (min)&#39;</span><span class="p">:</span> <span class="n">avg_frequency</span><span class="p">,</span>
+                    <span class="s1">&#39;Min Frequency (min)&#39;</span><span class="p">:</span> <span class="n">min_frequency</span><span class="p">,</span>
+                    <span class="s1">&#39;Max Frequency (min)&#39;</span><span class="p">:</span> <span class="n">max_frequency</span><span class="p">,</span>
+                    <span class="s1">&#39;Trip Count&#39;</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">stop_timetable</span><span class="p">)</span>
+                <span class="p">})</span>
+        
+        <span class="k">return</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">frequency_list</span><span class="p">)</span></div>
+    
+<div class="viewcode-block" id="RouteAnalyzer.generate_timetable"><a class="viewcode-back" href="../analytics.html#data_analytics_pipeline.RouteAnalyzer.generate_timetable">[docs]</a>    <span class="k">def</span> <span class="nf">generate_timetable</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">route_prefix</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Generate timetable structure for routes.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            route_prefix: Optional route prefix to filter by</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            DataFrame with timetable structure</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">trip_data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        
+        <span class="k">if</span> <span class="n">route_prefix</span><span class="p">:</span>
+            <span class="n">trip_data</span> <span class="o">=</span> <span class="n">trip_data</span><span class="p">[</span><span class="n">trip_data</span><span class="p">[</span><span class="s1">&#39;Route Number&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">route_prefix</span><span class="p">,</span> <span class="n">na</span><span class="o">=</span><span class="kc">False</span><span class="p">)]</span>
+        
+        <span class="c1"># Create timetable</span>
+        <span class="n">timetable</span> <span class="o">=</span> <span class="n">trip_data</span><span class="o">.</span><span class="n">melt</span><span class="p">(</span>
+            <span class="n">id_vars</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;Schedule Number&#39;</span><span class="p">,</span> <span class="s1">&#39;Trip Sequence&#39;</span><span class="p">,</span> <span class="s1">&#39;Direction&#39;</span><span class="p">,</span> <span class="s1">&#39;Route Number&#39;</span><span class="p">],</span>
+            <span class="n">value_vars</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;Start Time&#39;</span><span class="p">,</span> <span class="s1">&#39;End Time&#39;</span><span class="p">],</span>
+            <span class="n">var_name</span><span class="o">=</span><span class="s1">&#39;StopType&#39;</span><span class="p">,</span>
+            <span class="n">value_name</span><span class="o">=</span><span class="s1">&#39;Time&#39;</span>
+        <span class="p">)</span>
+        
+        <span class="c1"># Map stops</span>
+        <span class="n">timetable</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">timetable</span><span class="p">[</span><span class="s1">&#39;StopType&#39;</span><span class="p">]</span> <span class="o">==</span> <span class="s1">&#39;Start Time&#39;</span><span class="p">,</span> <span class="s1">&#39;Stop&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">trip_data</span><span class="p">[</span><span class="s1">&#39;Start Bus Stop ID&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">values</span>
+        <span class="n">timetable</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">timetable</span><span class="p">[</span><span class="s1">&#39;StopType&#39;</span><span class="p">]</span> <span class="o">==</span> <span class="s1">&#39;End Time&#39;</span><span class="p">,</span> <span class="s1">&#39;Stop&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">trip_data</span><span class="p">[</span><span class="s1">&#39;End Bus Stop ID&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">values</span>
+        
+        <span class="c1"># Format time</span>
+        <span class="n">timetable</span><span class="p">[</span><span class="s1">&#39;Time&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">to_datetime</span><span class="p">(</span><span class="n">timetable</span><span class="p">[</span><span class="s1">&#39;Time&#39;</span><span class="p">])</span><span class="o">.</span><span class="n">dt</span><span class="o">.</span><span class="n">strftime</span><span class="p">(</span><span class="s1">&#39;%H:%M&#39;</span><span class="p">)</span>
+        
+        <span class="c1"># Pivot to wide format</span>
+        <span class="n">timetable_wide</span> <span class="o">=</span> <span class="n">timetable</span><span class="o">.</span><span class="n">pivot_table</span><span class="p">(</span>
+            <span class="n">index</span><span class="o">=</span><span class="p">[</span><span class="s1">&#39;Schedule Number&#39;</span><span class="p">,</span> <span class="s1">&#39;Trip Sequence&#39;</span><span class="p">,</span> <span class="s1">&#39;Direction&#39;</span><span class="p">,</span> <span class="s1">&#39;Route Number&#39;</span><span class="p">],</span>
+            <span class="n">columns</span><span class="o">=</span><span class="s1">&#39;Stop&#39;</span><span class="p">,</span>
+            <span class="n">values</span><span class="o">=</span><span class="s1">&#39;Time&#39;</span><span class="p">,</span>
+            <span class="n">aggfunc</span><span class="o">=</span><span class="s1">&#39;first&#39;</span>
+        <span class="p">)</span><span class="o">.</span><span class="n">reset_index</span><span class="p">()</span>
+        
+        <span class="k">return</span> <span class="n">timetable_wide</span></div></div>
+
+
+<div class="viewcode-block" id="ScheduleClassifier"><a class="viewcode-back" href="../analytics.html#data_analytics_pipeline.ScheduleClassifier">[docs]</a><span class="k">class</span> <span class="nc">ScheduleClassifier</span><span class="p">:</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Classifier for schedules based on route dedication with threshold support.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    
+<div class="viewcode-block" id="ScheduleClassifier.__init__"><a class="viewcode-back" href="../analytics.html#data_analytics_pipeline.ScheduleClassifier.__init__">[docs]</a>    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">trip_data</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Initialize Schedule Classifier.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            trip_data: DataFrame with trip data</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span> <span class="o">=</span> <span class="n">trip_data</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span></div>
+    
+<div class="viewcode-block" id="ScheduleClassifier.classify_by_dedication"><a class="viewcode-back" href="../analytics.html#data_analytics_pipeline.ScheduleClassifier.classify_by_dedication">[docs]</a>    <span class="k">def</span> <span class="nf">classify_by_dedication</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> 
+                               <span class="n">route_prefix</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+                               <span class="n">threshold</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.75</span><span class="p">,</span>
+                               <span class="n">depot_keywords</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">]:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Classify schedules by dedication to a route prefix.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            route_prefix: Route prefix to classify by</span>
+<span class="sd">            threshold: Minimum percentage of target routes to be considered dedicated (default: 0.75)</span>
+<span class="sd">            depot_keywords: Optional list of depot keywords to exclude</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            Tuple of (dedicated_df, non_dedicated_df, summary_df)</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">trip_data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        
+        <span class="c1"># Remove depot trips if keywords provided</span>
+        <span class="k">if</span> <span class="n">depot_keywords</span><span class="p">:</span>
+            <span class="kn">import</span> <span class="nn">re</span>
+            <span class="n">pattern</span> <span class="o">=</span> <span class="s2">&quot;|&quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">k</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">depot_keywords</span><span class="p">)</span>
+            <span class="n">target_cols</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;Route Number&quot;</span><span class="p">,</span> <span class="s2">&quot;Start Bus Stop ID&quot;</span><span class="p">,</span> <span class="s2">&quot;End Bus Stop ID&quot;</span><span class="p">]</span>
+            
+            <span class="n">masks</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="k">for</span> <span class="n">col</span> <span class="ow">in</span> <span class="n">target_cols</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">col</span> <span class="ow">in</span> <span class="n">trip_data</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+                    <span class="n">masks</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">trip_data</span><span class="p">[</span><span class="n">col</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">contains</span><span class="p">(</span><span class="n">pattern</span><span class="p">,</span> <span class="n">case</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">na</span><span class="o">=</span><span class="kc">False</span><span class="p">))</span>
+            
+            <span class="k">if</span> <span class="n">masks</span><span class="p">:</span>
+                <span class="n">depot_mask</span> <span class="o">=</span> <span class="n">masks</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+                <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">masks</span><span class="p">[</span><span class="mi">1</span><span class="p">:]:</span>
+                    <span class="n">depot_mask</span> <span class="o">=</span> <span class="n">depot_mask</span> <span class="o">|</span> <span class="n">m</span>
+                <span class="n">trip_data</span> <span class="o">=</span> <span class="n">trip_data</span><span class="p">[</span><span class="o">~</span><span class="n">depot_mask</span><span class="p">]</span>
+        
+        <span class="n">dedicated_list</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">non_dedicated_list</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">summary</span> <span class="o">=</span> <span class="p">[]</span>
+        
+        <span class="k">for</span> <span class="n">schedule</span> <span class="ow">in</span> <span class="n">trip_data</span><span class="p">[</span><span class="s1">&#39;Schedule Number&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">unique</span><span class="p">():</span>
+            <span class="n">schedule_trips</span> <span class="o">=</span> <span class="n">trip_data</span><span class="p">[</span><span class="n">trip_data</span><span class="p">[</span><span class="s1">&#39;Schedule Number&#39;</span><span class="p">]</span> <span class="o">==</span> <span class="n">schedule</span><span class="p">]</span>
+            <span class="n">unique_routes</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">schedule_trips</span><span class="p">[</span><span class="s1">&#39;Route Number&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">dropna</span><span class="p">()</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+            
+            <span class="c1"># Calculate percentage of target routes</span>
+            <span class="n">target_routes</span> <span class="o">=</span> <span class="p">{</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">unique_routes</span> <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">route_prefix</span><span class="p">)}</span>
+            <span class="n">total_routes</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">unique_routes</span><span class="p">)</span>
+            
+            <span class="k">if</span> <span class="n">total_routes</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="n">percent_target</span> <span class="o">=</span> <span class="mf">0.0</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">percent_target</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">target_routes</span><span class="p">)</span> <span class="o">/</span> <span class="n">total_routes</span>
+            
+            <span class="k">if</span> <span class="n">percent_target</span> <span class="o">&gt;=</span> <span class="n">threshold</span><span class="p">:</span>
+                <span class="n">dedicated_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">schedule</span><span class="p">)</span>
+                <span class="n">status</span> <span class="o">=</span> <span class="s2">&quot;Dedicated&quot;</span>
+            <span class="k">elif</span> <span class="n">percent_target</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="n">non_dedicated_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">schedule</span><span class="p">)</span>
+                <span class="n">status</span> <span class="o">=</span> <span class="s2">&quot;Non-Dedicated&quot;</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">status</span> <span class="o">=</span> <span class="s2">&quot;Other&quot;</span>
+            
+            <span class="n">summary</span><span class="o">.</span><span class="n">append</span><span class="p">({</span>
+                <span class="s1">&#39;Schedule Number&#39;</span><span class="p">:</span> <span class="n">schedule</span><span class="p">,</span>
+                <span class="s1">&#39;Routes Served&#39;</span><span class="p">:</span> <span class="s1">&#39;, &#39;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">unique_routes</span><span class="p">))</span> <span class="k">if</span> <span class="n">unique_routes</span> <span class="k">else</span> <span class="s2">&quot;None&quot;</span><span class="p">,</span>
+                <span class="s1">&#39;Target Routes&#39;</span><span class="p">:</span> <span class="s1">&#39;, &#39;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">target_routes</span><span class="p">))</span> <span class="k">if</span> <span class="n">target_routes</span> <span class="k">else</span> <span class="s2">&quot;None&quot;</span><span class="p">,</span>
+                <span class="s1">&#39;Percent Target Routes&#39;</span><span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="n">percent_target</span> <span class="o">*</span> <span class="mi">100</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span>
+                <span class="s1">&#39;Classification&#39;</span><span class="p">:</span> <span class="n">status</span>
+            <span class="p">})</span>
+        
+        <span class="n">dedicated_df</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span><span class="p">[</span><span class="s1">&#39;Schedule Number&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">dedicated_list</span><span class="p">)]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        <span class="n">non_dedicated_df</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span><span class="p">[</span><span class="s1">&#39;Schedule Number&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">non_dedicated_list</span><span class="p">)]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        <span class="n">summary_df</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">summary</span><span class="p">)</span>
+        
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Dedicated schedules: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">dedicated_list</span><span class="p">)</span><span class="si">}</span><span class="s2">, Non-dedicated: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">non_dedicated_list</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+        
+        <span class="k">return</span> <span class="n">dedicated_df</span><span class="p">,</span> <span class="n">non_dedicated_df</span><span class="p">,</span> <span class="n">summary_df</span></div></div>
+
+
+<div class="viewcode-block" id="VisualizationEngine"><a class="viewcode-back" href="../analytics.html#data_analytics_pipeline.VisualizationEngine">[docs]</a><span class="k">class</span> <span class="nc">VisualizationEngine</span><span class="p">:</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Visualization engine for generating charts and plots.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    
+<div class="viewcode-block" id="VisualizationEngine.__init__"><a class="viewcode-back" href="../analytics.html#data_analytics_pipeline.VisualizationEngine.__init__">[docs]</a>    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">trip_data</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Initialize Visualization Engine.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            trip_data: DataFrame with trip data</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span> <span class="o">=</span> <span class="n">trip_data</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span></div>
+    
+<div class="viewcode-block" id="VisualizationEngine.plot_gantt_chart"><a class="viewcode-back" href="../analytics.html#data_analytics_pipeline.VisualizationEngine.plot_gantt_chart">[docs]</a>    <span class="k">def</span> <span class="nf">plot_gantt_chart</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> 
+                     <span class="n">output_file</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+                     <span class="n">color_by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s1">&#39;Schedule Number&#39;</span><span class="p">,</span>
+                     <span class="n">height</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+                     <span class="n">time_format</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;%Y-%m-</span><span class="si">%d</span><span class="s2"> %H:%M:%S&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Generate an interactive Gantt chart of schedule trips using Plotly.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            output_file (str, optional): Path to save the chart as an HTML file. </span>
+<span class="sd">                                            If None, the chart is shown interactively.</span>
+<span class="sd">            color_by (str, optional): Column to use for coloring bars. </span>
+<span class="sd">                                        Default is &#39;Schedule Number&#39;.</span>
+<span class="sd">            height (int, optional): Chart height in pixels. If None, auto-calculated.</span>
+<span class="sd">            time_format (str, optional): Expected datetime format for Start/End Time.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            ValueError: If required columns are missing.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+
+        <span class="c1"># --- Validate and copy data ---</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">hasattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s2">&quot;trip_data&quot;</span><span class="p">)</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span><span class="o">.</span><span class="n">empty</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;Trip data not found or empty. Please load trip data first.&quot;</span><span class="p">)</span>
+
+        <span class="n">trip_data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+
+        <span class="c1"># --- Required columns check ---</span>
+        <span class="n">required_cols</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;Schedule Number&quot;</span><span class="p">,</span> <span class="s2">&quot;Trip Sequence&quot;</span><span class="p">,</span> <span class="s2">&quot;Start Time&quot;</span><span class="p">,</span> <span class="s2">&quot;End Time&quot;</span><span class="p">]</span>
+        <span class="k">for</span> <span class="n">col</span> <span class="ow">in</span> <span class="n">required_cols</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">col</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">trip_data</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Missing required column: &#39;</span><span class="si">{</span><span class="n">col</span><span class="si">}</span><span class="s2">&#39; in trip data&quot;</span><span class="p">)</span>
+
+        <span class="c1"># --- Time conversion (robust) ---</span>
+        <span class="k">for</span> <span class="n">t_col</span> <span class="ow">in</span> <span class="p">[</span><span class="s2">&quot;Start Time&quot;</span><span class="p">,</span> <span class="s2">&quot;End Time&quot;</span><span class="p">]:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">pd</span><span class="o">.</span><span class="n">api</span><span class="o">.</span><span class="n">types</span><span class="o">.</span><span class="n">is_datetime64_any_dtype</span><span class="p">(</span><span class="n">trip_data</span><span class="p">[</span><span class="n">t_col</span><span class="p">]):</span>
+                <span class="n">trip_data</span><span class="p">[</span><span class="n">t_col</span><span class="p">]</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">to_datetime</span><span class="p">(</span>
+                    <span class="n">trip_data</span><span class="p">[</span><span class="n">t_col</span><span class="p">],</span>
+                    <span class="nb">format</span><span class="o">=</span><span class="n">time_format</span><span class="p">,</span>
+                    <span class="n">errors</span><span class="o">=</span><span class="s1">&#39;coerce&#39;</span>
+                <span class="p">)</span>
+        <span class="n">trip_data</span> <span class="o">=</span> <span class="n">trip_data</span><span class="o">.</span><span class="n">dropna</span><span class="p">(</span><span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;Start Time&quot;</span><span class="p">,</span> <span class="s2">&quot;End Time&quot;</span><span class="p">])</span>
+
+        <span class="k">if</span> <span class="n">trip_data</span><span class="o">.</span><span class="n">empty</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;No valid trips found after parsing Start/End times.&quot;</span><span class="p">)</span>
+
+        <span class="c1"># --- Create combined Y-axis (Depot + Schedule) if available ---</span>
+        <span class="k">if</span> <span class="s1">&#39;Depot Identifier&#39;</span> <span class="ow">in</span> <span class="n">trip_data</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+            <span class="n">trip_data</span><span class="p">[</span><span class="s1">&#39;Depot-Schedule&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="n">trip_data</span><span class="p">[</span><span class="s1">&#39;Depot Identifier&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="o">+</span> 
+                <span class="s1">&#39; | &#39;</span> <span class="o">+</span> 
+                <span class="n">trip_data</span><span class="p">[</span><span class="s1">&#39;Schedule Number&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">str</span><span class="p">)</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+            <span class="p">)</span>
+            <span class="n">y_axis</span> <span class="o">=</span> <span class="s1">&#39;Depot-Schedule&#39;</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">y_axis</span> <span class="o">=</span> <span class="s1">&#39;Schedule Number&#39;</span>
+
+        <span class="c1"># --- Sort by schedule and trip sequence ---</span>
+        <span class="n">trip_data</span> <span class="o">=</span> <span class="n">trip_data</span><span class="o">.</span><span class="n">sort_values</span><span class="p">([</span><span class="s1">&#39;Schedule Number&#39;</span><span class="p">,</span> <span class="s1">&#39;Trip Sequence&#39;</span><span class="p">])</span>
+        <span class="n">schedules_sorted</span> <span class="o">=</span> <span class="n">trip_data</span><span class="p">[</span><span class="n">y_axis</span><span class="p">]</span><span class="o">.</span><span class="n">unique</span><span class="p">()</span>
+
+        <span class="c1"># --- Choose color column safely ---</span>
+        <span class="k">if</span> <span class="n">color_by</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">trip_data</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;&#39;</span><span class="si">{</span><span class="n">color_by</span><span class="si">}</span><span class="s2">&#39; not found in data. Defaulting to &#39;Schedule Number&#39;.&quot;</span><span class="p">)</span>
+            <span class="n">color_by</span> <span class="o">=</span> <span class="s1">&#39;Schedule Number&#39;</span>
+
+        <span class="c1"># --- Define hover information dynamically ---</span>
+        <span class="n">default_hover</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="s1">&#39;Schedule Number&#39;</span><span class="p">,</span> <span class="s1">&#39;Trip Sequence&#39;</span><span class="p">,</span> <span class="s1">&#39;Route Number&#39;</span><span class="p">,</span>
+            <span class="s1">&#39;Direction&#39;</span><span class="p">,</span> <span class="s1">&#39;Start Bus Stop ID&#39;</span><span class="p">,</span> <span class="s1">&#39;End Bus Stop ID&#39;</span><span class="p">,</span>
+            <span class="s1">&#39;Start Time&#39;</span><span class="p">,</span> <span class="s1">&#39;End Time&#39;</span>
+        <span class="p">]</span>
+        <span class="n">hover_data</span> <span class="o">=</span> <span class="p">[</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">default_hover</span> <span class="k">if</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">trip_data</span><span class="o">.</span><span class="n">columns</span><span class="p">]</span>
+
+        <span class="c1"># --- Build Gantt chart ---</span>
+        <span class="n">fig</span> <span class="o">=</span> <span class="n">px</span><span class="o">.</span><span class="n">timeline</span><span class="p">(</span>
+            <span class="n">trip_data</span><span class="p">,</span>
+            <span class="n">x_start</span><span class="o">=</span><span class="s1">&#39;Start Time&#39;</span><span class="p">,</span>
+            <span class="n">x_end</span><span class="o">=</span><span class="s1">&#39;End Time&#39;</span><span class="p">,</span>
+            <span class="n">y</span><span class="o">=</span><span class="n">y_axis</span><span class="p">,</span>
+            <span class="n">color</span><span class="o">=</span><span class="n">color_by</span><span class="p">,</span>
+            <span class="n">hover_data</span><span class="o">=</span><span class="n">hover_data</span>
+        <span class="p">)</span>
+
+        <span class="c1"># --- Improve axis ordering &amp; layout ---</span>
+        <span class="n">fig</span><span class="o">.</span><span class="n">update_yaxes</span><span class="p">(</span>
+            <span class="n">title</span><span class="o">=</span><span class="n">y_axis</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s1">&#39;_&#39;</span><span class="p">,</span> <span class="s1">&#39; &#39;</span><span class="p">)</span><span class="o">.</span><span class="n">title</span><span class="p">(),</span>
+            <span class="n">categoryorder</span><span class="o">=</span><span class="s1">&#39;array&#39;</span><span class="p">,</span>
+            <span class="n">categoryarray</span><span class="o">=</span><span class="n">schedules_sorted</span><span class="p">,</span>
+            <span class="nb">type</span><span class="o">=</span><span class="s1">&#39;category&#39;</span>
+        <span class="p">)</span>
+        <span class="n">fig</span><span class="o">.</span><span class="n">update_xaxes</span><span class="p">(</span>
+            <span class="n">title</span><span class="o">=</span><span class="s1">&#39;Time&#39;</span><span class="p">,</span>
+            <span class="n">tickformat</span><span class="o">=</span><span class="s1">&#39;%H:%M</span><span class="se">\n</span><span class="s1">%b </span><span class="si">%d</span><span class="s1">&#39;</span><span class="p">,</span>
+            <span class="n">showgrid</span><span class="o">=</span><span class="kc">True</span>
+        <span class="p">)</span>
+
+        <span class="c1"># --- Adaptive chart height ---</span>
+        <span class="k">if</span> <span class="n">height</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">height</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="mi">600</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">schedules_sorted</span><span class="p">)</span> <span class="o">*</span> <span class="mi">35</span><span class="p">),</span> <span class="mi">6000</span><span class="p">)</span>
+
+        <span class="c1"># --- Enhance layout ---</span>
+        <span class="n">fig</span><span class="o">.</span><span class="n">update_layout</span><span class="p">(</span>
+            <span class="n">title</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span>
+                <span class="n">text</span><span class="o">=</span><span class="s1">&#39;Gantt Chart of Trips by Schedule&#39;</span><span class="p">,</span>
+                <span class="n">x</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span>
+                <span class="n">xanchor</span><span class="o">=</span><span class="s1">&#39;center&#39;</span><span class="p">,</span>
+                <span class="n">font</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span> <span class="n">family</span><span class="o">=</span><span class="s1">&#39;Arial Black&#39;</span><span class="p">)</span>
+            <span class="p">),</span>
+            <span class="n">height</span><span class="o">=</span><span class="n">height</span><span class="p">,</span>
+            <span class="n">bargap</span><span class="o">=</span><span class="mf">0.2</span><span class="p">,</span>
+            <span class="n">legend_title</span><span class="o">=</span><span class="n">color_by</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s1">&#39;_&#39;</span><span class="p">,</span> <span class="s1">&#39; &#39;</span><span class="p">)</span><span class="o">.</span><span class="n">title</span><span class="p">(),</span>
+            <span class="n">hoverlabel</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">bgcolor</span><span class="o">=</span><span class="s2">&quot;white&quot;</span><span class="p">,</span> <span class="n">font_size</span><span class="o">=</span><span class="mi">12</span><span class="p">),</span>
+            <span class="n">margin</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">l</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span> <span class="n">r</span><span class="o">=</span><span class="mi">40</span><span class="p">,</span> <span class="n">t</span><span class="o">=</span><span class="mi">80</span><span class="p">,</span> <span class="n">b</span><span class="o">=</span><span class="mi">60</span><span class="p">),</span>
+            <span class="n">template</span><span class="o">=</span><span class="s1">&#39;plotly_white&#39;</span>
+        <span class="p">)</span>
+
+        <span class="c1"># --- Output ---</span>
+        <span class="k">if</span> <span class="n">output_file</span><span class="p">:</span>
+            <span class="n">fig</span><span class="o">.</span><span class="n">write_html</span><span class="p">(</span><span class="n">output_file</span><span class="p">,</span> <span class="n">include_plotlyjs</span><span class="o">=</span><span class="s1">&#39;cdn&#39;</span><span class="p">,</span> <span class="n">full_html</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Gantt chart saved to </span><span class="si">{</span><span class="n">output_file</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+            <span class="n">webbrowser</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">output_file</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">fig</span><span class="o">.</span><span class="n">show</span><span class="p">()</span></div>
+    
+<div class="viewcode-block" id="VisualizationEngine.plot_utilization_charts"><a class="viewcode-back" href="../analytics.html#data_analytics_pipeline.VisualizationEngine.plot_utilization_charts">[docs]</a>    <span class="k">def</span> <span class="nf">plot_utilization_charts</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">utilization_df</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span> <span class="n">output_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Plot utilization analysis charts.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            utilization_df: DataFrame with utilization data</span>
+<span class="sd">            output_dir: Optional directory to save plots</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">utilization_df</span><span class="o">.</span><span class="n">empty</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;No utilization data to plot&quot;</span><span class="p">)</span>
+            <span class="k">return</span>
+        
+        <span class="c1"># Box plot with swarm plot</span>
+        <span class="n">plt</span><span class="o">.</span><span class="n">figure</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">12</span><span class="p">,</span> <span class="mi">6</span><span class="p">))</span>
+        <span class="n">sns</span><span class="o">.</span><span class="n">boxplot</span><span class="p">(</span><span class="n">x</span><span class="o">=</span><span class="s1">&#39;Utilization Rate&#39;</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="n">utilization_df</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s1">&#39;skyblue&#39;</span><span class="p">,</span> <span class="n">orient</span><span class="o">=</span><span class="s1">&#39;h&#39;</span><span class="p">)</span>
+        <span class="n">sns</span><span class="o">.</span><span class="n">swarmplot</span><span class="p">(</span><span class="n">x</span><span class="o">=</span><span class="s1">&#39;Utilization Rate&#39;</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="n">utilization_df</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s1">&#39;black&#39;</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.6</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">orient</span><span class="o">=</span><span class="s1">&#39;h&#39;</span><span class="p">)</span>
+        <span class="n">plt</span><span class="o">.</span><span class="n">axvline</span><span class="p">(</span><span class="n">utilization_df</span><span class="p">[</span><span class="s1">&#39;Utilization Rate&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">(),</span> <span class="n">color</span><span class="o">=</span><span class="s1">&#39;red&#39;</span><span class="p">,</span> <span class="n">linestyle</span><span class="o">=</span><span class="s1">&#39;--&#39;</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">&#39;Mean&#39;</span><span class="p">)</span>
+        <span class="n">plt</span><span class="o">.</span><span class="n">title</span><span class="p">(</span><span class="s1">&#39;Vehicle Utilization Rate Across Schedules&#39;</span><span class="p">)</span>
+        <span class="n">plt</span><span class="o">.</span><span class="n">xlabel</span><span class="p">(</span><span class="s1">&#39;Utilization Rate&#39;</span><span class="p">)</span>
+        <span class="n">plt</span><span class="o">.</span><span class="n">legend</span><span class="p">()</span>
+        <span class="n">plt</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
+        
+        <span class="k">if</span> <span class="n">output_dir</span><span class="p">:</span>
+            <span class="n">plt</span><span class="o">.</span><span class="n">savefig</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">output_dir</span><span class="si">}</span><span class="s2">/utilization_boxplot.png&quot;</span><span class="p">,</span> <span class="n">dpi</span><span class="o">=</span><span class="mi">300</span><span class="p">,</span> <span class="n">bbox_inches</span><span class="o">=</span><span class="s1">&#39;tight&#39;</span><span class="p">)</span>
+        <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+        
+        <span class="c1"># Histogram</span>
+        <span class="n">plt</span><span class="o">.</span><span class="n">figure</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">10</span><span class="p">,</span> <span class="mi">5</span><span class="p">))</span>
+        <span class="n">sns</span><span class="o">.</span><span class="n">histplot</span><span class="p">(</span><span class="n">utilization_df</span><span class="p">[</span><span class="s1">&#39;Utilization Rate&#39;</span><span class="p">],</span> <span class="n">bins</span><span class="o">=</span><span class="mi">20</span><span class="p">,</span> <span class="n">kde</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s1">&#39;skyblue&#39;</span><span class="p">)</span>
+        <span class="n">plt</span><span class="o">.</span><span class="n">axvline</span><span class="p">(</span><span class="n">utilization_df</span><span class="p">[</span><span class="s1">&#39;Utilization Rate&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">(),</span> <span class="n">color</span><span class="o">=</span><span class="s1">&#39;red&#39;</span><span class="p">,</span> <span class="n">linestyle</span><span class="o">=</span><span class="s1">&#39;--&#39;</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">&#39;Mean&#39;</span><span class="p">)</span>
+        <span class="n">plt</span><span class="o">.</span><span class="n">title</span><span class="p">(</span><span class="s1">&#39;Distribution of Vehicle Utilization Rate&#39;</span><span class="p">)</span>
+        <span class="n">plt</span><span class="o">.</span><span class="n">xlabel</span><span class="p">(</span><span class="s1">&#39;Utilization Rate&#39;</span><span class="p">)</span>
+        <span class="n">plt</span><span class="o">.</span><span class="n">ylabel</span><span class="p">(</span><span class="s1">&#39;Number of Schedules&#39;</span><span class="p">)</span>
+        <span class="n">plt</span><span class="o">.</span><span class="n">legend</span><span class="p">()</span>
+        <span class="n">plt</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
+        
+        <span class="k">if</span> <span class="n">output_dir</span><span class="p">:</span>
+            <span class="n">plt</span><span class="o">.</span><span class="n">savefig</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">output_dir</span><span class="si">}</span><span class="s2">/utilization_histogram.png&quot;</span><span class="p">,</span> <span class="n">dpi</span><span class="o">=</span><span class="mi">300</span><span class="p">,</span> <span class="n">bbox_inches</span><span class="o">=</span><span class="s1">&#39;tight&#39;</span><span class="p">)</span>
+        <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span></div></div>
+
+
+<div class="viewcode-block" id="MultiDepotAnalyzer"><a class="viewcode-back" href="../analytics.html#data_analytics_pipeline.MultiDepotAnalyzer">[docs]</a><span class="k">class</span> <span class="nc">MultiDepotAnalyzer</span><span class="p">:</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Analyzer for multi-depot analysis.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    
+<div class="viewcode-block" id="MultiDepotAnalyzer.__init__"><a class="viewcode-back" href="../analytics.html#data_analytics_pipeline.MultiDepotAnalyzer.__init__">[docs]</a>    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">trip_data</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Initialize Multi-Depot Analyzer.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            trip_data: DataFrame with trip data including depot information</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span> <span class="o">=</span> <span class="n">trip_data</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">depot_summary</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">()</span></div>
+    
+<div class="viewcode-block" id="MultiDepotAnalyzer.compute_depot_summary"><a class="viewcode-back" href="../analytics.html#data_analytics_pipeline.MultiDepotAnalyzer.compute_depot_summary">[docs]</a>    <span class="k">def</span> <span class="nf">compute_depot_summary</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Compute summary statistics for each depot.</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            DataFrame with depot summary</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="s1">&#39;Depot Identifier&#39;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;No depot identifier found in data&quot;</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">()</span>
+        
+        <span class="n">summary_list</span> <span class="o">=</span> <span class="p">[]</span>
+        
+        <span class="k">for</span> <span class="n">depot</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span><span class="p">[</span><span class="s1">&#39;Depot Identifier&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">unique</span><span class="p">():</span>
+            <span class="n">depot_data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span><span class="p">[</span><span class="s1">&#39;Depot Identifier&#39;</span><span class="p">]</span> <span class="o">==</span> <span class="n">depot</span><span class="p">]</span>
+            
+            <span class="n">summary</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="s1">&#39;Depot&#39;</span><span class="p">:</span> <span class="n">depot</span><span class="p">,</span>
+                <span class="s1">&#39;Total Schedules&#39;</span><span class="p">:</span> <span class="n">depot_data</span><span class="p">[</span><span class="s1">&#39;Schedule Number&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">nunique</span><span class="p">(),</span>
+                <span class="s1">&#39;Total Trips&#39;</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">depot_data</span><span class="p">),</span>
+                <span class="s1">&#39;Total Routes&#39;</span><span class="p">:</span> <span class="n">depot_data</span><span class="p">[</span><span class="s1">&#39;Route Number&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">nunique</span><span class="p">(),</span>
+                <span class="s1">&#39;Unique Stops&#39;</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">concat</span><span class="p">([</span>
+                    <span class="n">depot_data</span><span class="p">[</span><span class="s1">&#39;Start Bus Stop ID&#39;</span><span class="p">],</span>
+                    <span class="n">depot_data</span><span class="p">[</span><span class="s1">&#39;End Bus Stop ID&#39;</span><span class="p">]</span>
+                <span class="p">])</span><span class="o">.</span><span class="n">nunique</span><span class="p">()</span>
+            <span class="p">}</span>
+            
+            <span class="k">if</span> <span class="s1">&#39;Trip Duration (min)&#39;</span> <span class="ow">in</span> <span class="n">depot_data</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+                <span class="n">summary</span><span class="p">[</span><span class="s1">&#39;Avg Trip Duration (min)&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">depot_data</span><span class="p">[</span><span class="s1">&#39;Trip Duration (min)&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
+                <span class="n">summary</span><span class="p">[</span><span class="s1">&#39;Total Duration (min)&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="n">depot_data</span><span class="p">[</span><span class="s1">&#39;Trip Duration (min)&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
+            
+            <span class="n">summary_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">summary</span><span class="p">)</span>
+        
+        <span class="bp">self</span><span class="o">.</span><span class="n">depot_summary</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">summary_list</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">depot_summary</span></div></div>
+
+
+<div class="viewcode-block" id="DataAnalyticsPipeline"><a class="viewcode-back" href="../analytics.html#data_analytics_pipeline.DataAnalyticsPipeline">[docs]</a><span class="k">class</span> <span class="nc">DataAnalyticsPipeline</span><span class="p">:</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Main data analytics pipeline combining all analytics capabilities.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    
+<div class="viewcode-block" id="DataAnalyticsPipeline.__init__"><a class="viewcode-back" href="../analytics.html#data_analytics_pipeline.DataAnalyticsPipeline.__init__">[docs]</a>    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">trip_data</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span> <span class="n">depot_coordinates</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Initialize Data Analytics Pipeline.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            trip_data: DataFrame with trip data</span>
+<span class="sd">            depot_coordinates: Optional dictionary mapping depot names to (lat, lon) tuples</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span> <span class="o">=</span> <span class="n">trip_data</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">depot_coordinates</span> <span class="o">=</span> <span class="n">depot_coordinates</span> <span class="ow">or</span> <span class="p">{}</span>
+        
+        <span class="c1"># Initialize analyzers</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">utilization_analyzer</span> <span class="o">=</span> <span class="n">UtilizationAnalyzer</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">distance_analyzer</span> <span class="o">=</span> <span class="n">DistanceAnalyzer</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">route_analyzer</span> <span class="o">=</span> <span class="n">RouteAnalyzer</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">schedule_classifier</span> <span class="o">=</span> <span class="n">ScheduleClassifier</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">visualization_engine</span> <span class="o">=</span> <span class="n">VisualizationEngine</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">multi_depot_analyzer</span> <span class="o">=</span> <span class="n">MultiDepotAnalyzer</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span><span class="p">)</span></div>
+    
+<div class="viewcode-block" id="DataAnalyticsPipeline.run_complete_analysis"><a class="viewcode-back" href="../analytics.html#data_analytics_pipeline.DataAnalyticsPipeline.run_complete_analysis">[docs]</a>    <span class="k">def</span> <span class="nf">run_complete_analysis</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span>
+                              <span class="n">route_prefix</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+                              <span class="n">classification_threshold</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.75</span><span class="p">,</span>
+                              <span class="n">generate_plots</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+                              <span class="n">output_dir</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Run complete analytics pipeline.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            route_prefix: Optional route prefix for filtering</span>
+<span class="sd">            classification_threshold: Threshold for schedule classification</span>
+<span class="sd">            generate_plots: Whether to generate visualizations</span>
+<span class="sd">            output_dir: Optional directory for saving outputs</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            Dictionary with all analysis results</span>
+
+<span class="sd">        Example:</span>
+<span class="sd">            &gt;&gt;&gt; pipeline = DataAnalyticsPipeline(trip_data)</span>
+<span class="sd">            &gt;&gt;&gt; results = pipeline.run_complete_analysis(</span>
+<span class="sd">            ...     route_prefix=&quot;K-2&quot;,</span>
+<span class="sd">            ...     classification_threshold=0.75,</span>
+<span class="sd">            ...     generate_plots=True,</span>
+<span class="sd">            ...     output_dir=&quot;outputs&quot;</span>
+<span class="sd">            ... )</span>
+<span class="sd">            &gt;&gt;&gt; print(results)</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">results</span> <span class="o">=</span> <span class="p">{}</span>
+        
+        <span class="c1"># Utilization Analysis</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Running utilization analysis...&quot;</span><span class="p">)</span>
+        <span class="n">util_df</span><span class="p">,</span> <span class="n">idle_df</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">utilization_analyzer</span><span class="o">.</span><span class="n">compute_utilization_per_schedule</span><span class="p">()</span>
+        <span class="n">results</span><span class="p">[</span><span class="s1">&#39;utilization&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s1">&#39;utilization_df&#39;</span><span class="p">:</span> <span class="n">util_df</span><span class="p">,</span>
+            <span class="s1">&#39;idleness_df&#39;</span><span class="p">:</span> <span class="n">idle_df</span><span class="p">,</span>
+            <span class="s1">&#39;summary&#39;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">utilization_analyzer</span><span class="o">.</span><span class="n">get_summary_statistics</span><span class="p">(),</span>
+            <span class="s1">&#39;hourly&#39;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">utilization_analyzer</span><span class="o">.</span><span class="n">compute_hourly_utilization</span><span class="p">()</span>
+        <span class="p">}</span>
+        
+        <span class="c1"># Distance Analysis</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Running distance analysis...&quot;</span><span class="p">)</span>
+        <span class="c1"># Set depot coordinates if available</span>
+        <span class="k">if</span> <span class="s1">&#39;Depot Identifier&#39;</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+            <span class="n">depot</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">trip_data</span><span class="p">[</span><span class="s1">&#39;Depot Identifier&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+            <span class="k">if</span> <span class="n">depot</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">depot_coordinates</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">distance_analyzer</span><span class="o">.</span><span class="n">depot_coordinates</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">depot_coordinates</span><span class="p">[</span><span class="n">depot</span><span class="p">]</span>
+        
+        <span class="n">results</span><span class="p">[</span><span class="s1">&#39;distance&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s1">&#39;schedule_summary&#39;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">distance_analyzer</span><span class="o">.</span><span class="n">compute_schedule_distance_summary</span><span class="p">(),</span>
+            <span class="s1">&#39;interlining_distances&#39;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">distance_analyzer</span><span class="o">.</span><span class="n">compute_interlining_distances</span><span class="p">()</span>
+        <span class="p">}</span>
+        
+        <span class="c1"># Route Analysis</span>
+        <span class="k">if</span> <span class="n">route_prefix</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Running route analysis for </span><span class="si">{</span><span class="n">route_prefix</span><span class="si">}</span><span class="s2">...&quot;</span><span class="p">)</span>
+            <span class="n">results</span><span class="p">[</span><span class="s1">&#39;route&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="s1">&#39;frequency&#39;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">route_analyzer</span><span class="o">.</span><span class="n">compute_route_frequency</span><span class="p">(</span><span class="n">route_prefix</span><span class="p">),</span>
+                <span class="s1">&#39;timetable&#39;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">route_analyzer</span><span class="o">.</span><span class="n">generate_timetable</span><span class="p">(</span><span class="n">route_prefix</span><span class="p">)</span>
+            <span class="p">}</span>
+        
+        <span class="c1"># Schedule Classification</span>
+        <span class="k">if</span> <span class="n">route_prefix</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Running schedule classification...&quot;</span><span class="p">)</span>
+            <span class="n">dedicated_df</span><span class="p">,</span> <span class="n">non_dedicated_df</span><span class="p">,</span> <span class="n">summary_df</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">schedule_classifier</span><span class="o">.</span><span class="n">classify_by_dedication</span><span class="p">(</span>
+                <span class="n">route_prefix</span><span class="p">,</span> <span class="n">threshold</span><span class="o">=</span><span class="n">classification_threshold</span>
+            <span class="p">)</span>
+            <span class="n">results</span><span class="p">[</span><span class="s1">&#39;classification&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="s1">&#39;dedicated_schedules&#39;</span><span class="p">:</span> <span class="n">dedicated_df</span><span class="p">,</span>
+                <span class="s1">&#39;non_dedicated_schedules&#39;</span><span class="p">:</span> <span class="n">non_dedicated_df</span><span class="p">,</span>
+                <span class="s1">&#39;summary&#39;</span><span class="p">:</span> <span class="n">summary_df</span>
+            <span class="p">}</span>
+        
+        <span class="c1"># Multi-Depot Analysis</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Running multi-depot analysis...&quot;</span><span class="p">)</span>
+        <span class="n">results</span><span class="p">[</span><span class="s1">&#39;multi_depot&#39;</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s1">&#39;depot_summary&#39;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">multi_depot_analyzer</span><span class="o">.</span><span class="n">compute_depot_summary</span><span class="p">()</span>
+        <span class="p">}</span>
+        
+        <span class="c1"># Visualizations</span>
+        <span class="k">if</span> <span class="n">generate_plots</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Generating visualizations...&quot;</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">output_dir</span><span class="p">:</span>
+                <span class="kn">import</span> <span class="nn">os</span>
+                <span class="n">os</span><span class="o">.</span><span class="n">makedirs</span><span class="p">(</span><span class="n">output_dir</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            
+            <span class="c1"># Gantt chart</span>
+            <span class="n">gantt_file</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">output_dir</span><span class="si">}</span><span class="s2">/gantt_chart.html&quot;</span> <span class="k">if</span> <span class="n">output_dir</span> <span class="k">else</span> <span class="kc">None</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">visualization_engine</span><span class="o">.</span><span class="n">plot_gantt_chart</span><span class="p">(</span><span class="n">output_file</span><span class="o">=</span><span class="n">gantt_file</span><span class="p">)</span>
+            
+            <span class="c1"># Utilization charts</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">util_df</span><span class="o">.</span><span class="n">empty</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">visualization_engine</span><span class="o">.</span><span class="n">plot_utilization_charts</span><span class="p">(</span><span class="n">util_df</span><span class="p">,</span> <span class="n">output_dir</span><span class="p">)</span>
+        
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Complete analytics pipeline finished&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">results</span></div></div>
+
+</pre></div>
+
+            <div class="clearer"></div>
+          </div>
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="main navigation">
+        <div class="sphinxsidebarwrapper">
+<div id="searchbox" style="display: none" role="search">
+  <h3 id="searchlabel">Quick search</h3>
+    <div class="searchformwrapper">
+    <form class="search" action="../search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</div>
+<script>document.getElementById('searchbox').style.display = "block"</script>
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="related" role="navigation" aria-label="related navigation">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="../genindex.html" title="General Index"
+             >index</a></li>
+        <li class="right" >
+          <a href="../py-modindex.html" title="Python Module Index"
+             >modules</a> |</li>
+        <li class="nav-item nav-item-0"><a href="../index.html">Transport Stack Data Pipelines 1.0.0 documentation</a> &#187;</li>
+          <li class="nav-item nav-item-1"><a href="index.html" >Module code</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">data_analytics_pipeline</a></li> 
+      </ul>
+    </div>
+    <div class="footer" role="contentinfo">
+        &#169; Copyright 2025, Transport Stack.
+      Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 5.0.2.
+    </div>
+  </body>
+</html>

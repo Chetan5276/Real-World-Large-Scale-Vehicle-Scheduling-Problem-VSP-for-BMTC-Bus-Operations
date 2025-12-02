@@ -1,0 +1,63 @@
+Transport Stack Data Pipelines - High-Level Overview
+======================================================
+
+Welcome to the high-level overview of the Transport Stack Data Pipelines.
+
+System Overview
+---------------
+
+The Transport Stack Data Pipelines provide a comprehensive solution for processing transit schedule and trip data using GTFS (General Transit Feed Specification) format.
+
+Architecture
+-----------
+
+The system consists of five main pipelines:
+
+1. **Preprocessing Pipeline**: Loads GTFS data and Active Form IV, generates schedule trip master
+2. **Integration Pipeline**: Merges schedule data with actual trip performance data
+3. **Analytics Pipeline**: Performs utilization, distance, and route analysis
+4. **Vehicle Scheduling Pipeline (VSP)**: Optimizes vehicle assignments to trips using network flow formulation
+5. **Main Pipeline**: Unified interface for end-to-end workflows including VSP optimization
+
+Quick Start
+-----------
+
+.. code-block:: python
+
+   from pipelines.main_data_pipeline import ScheduleTripDataPipeline
+   from pipelines.data_pipeline_config import DEFAULT_DATA_PATHS, DEFAULT_DEPOT_COORDINATES, DEFAULT_FLEET_SIZES
+   
+   pipeline = ScheduleTripDataPipeline(
+       active_form4_path=DEFAULT_DATA_PATHS['active_form4'],
+       gtfs_routes_path=DEFAULT_DATA_PATHS['gtfs_routes'],
+       gtfs_trips_path=DEFAULT_DATA_PATHS['gtfs_trips'],
+       gtfs_stop_times_path=DEFAULT_DATA_PATHS['gtfs_stop_times'],
+       gtfs_stops_path=DEFAULT_DATA_PATHS['gtfs_stops']
+   )
+   
+   # Run complete pipeline
+   result = pipeline.run_complete_pipeline(
+       depot_list=["Depot-08"],
+       schedule_types=["Day Out"],
+       route_prefix="K-2"
+   )
+   
+   # Run VSP optimization
+   vsp_results = pipeline.run_vehicle_scheduling(
+       depot_coordinates=DEFAULT_DEPOT_COORDINATES,
+       fleet_sizes=DEFAULT_FLEET_SIZES
+   )
+
+Key Features
+------------
+
+- GTFS-based data processing
+- Comprehensive analytics capabilities
+- Vehicle scheduling optimization (VSP)
+- Flexible filtering and classification
+- Data quality validation
+- Multi-depot support
+- Accurate vehicle tracking and unused vehicle reporting
+
+For detailed documentation, see the full documentation in the `docs/` directory.
+

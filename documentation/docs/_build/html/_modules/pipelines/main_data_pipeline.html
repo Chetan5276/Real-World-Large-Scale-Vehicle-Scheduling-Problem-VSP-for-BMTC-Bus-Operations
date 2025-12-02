@@ -1,0 +1,597 @@
+
+<!DOCTYPE html>
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>pipelines.main_data_pipeline &#8212; Transport Stack Data Pipelines 1.0.0 documentation</title>
+    <link rel="stylesheet" type="text/css" href="../../_static/pygments.css" />
+    <link rel="stylesheet" type="text/css" href="../../_static/classic.css" />
+    
+    <script data-url_root="../../" id="documentation_options" src="../../_static/documentation_options.js"></script>
+    <script src="../../_static/jquery.js"></script>
+    <script src="../../_static/underscore.js"></script>
+    <script src="../../_static/_sphinx_javascript_frameworks_compat.js"></script>
+    <script src="../../_static/doctools.js"></script>
+    
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" /> 
+  </head><body>
+    <div class="related" role="navigation" aria-label="related navigation">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="../../genindex.html" title="General Index"
+             accesskey="I">index</a></li>
+        <li class="right" >
+          <a href="../../py-modindex.html" title="Python Module Index"
+             >modules</a> |</li>
+        <li class="nav-item nav-item-0"><a href="../../index.html">Transport Stack Data Pipelines 1.0.0 documentation</a> &#187;</li>
+          <li class="nav-item nav-item-1"><a href="../index.html" accesskey="U">Module code</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">pipelines.main_data_pipeline</a></li> 
+      </ul>
+    </div>  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          <div class="body" role="main">
+            
+  <h1>Source code for pipelines.main_data_pipeline</h1><div class="highlight"><pre>
+<span></span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">Main Data Pipeline for Schedule and Trip Data.</span>
+
+<span class="sd">This module provides a unified interface for:</span>
+<span class="sd">- Complete data preprocessing pipeline</span>
+<span class="sd">- Complete data integration pipeline</span>
+<span class="sd">- End-to-end data processing workflow</span>
+<span class="sd">&quot;&quot;&quot;</span>
+
+<span class="kn">import</span> <span class="nn">pandas</span> <span class="k">as</span> <span class="nn">pd</span>
+<span class="kn">import</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
+<span class="kn">from</span> <span class="nn">typing</span> <span class="kn">import</span> <span class="n">List</span><span class="p">,</span> <span class="n">Dict</span><span class="p">,</span> <span class="n">Set</span><span class="p">,</span> <span class="n">Tuple</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Union</span>
+<span class="kn">from</span> <span class="nn">pathlib</span> <span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">import</span> <span class="nn">logging</span>
+
+<span class="kn">from</span> <span class="nn">.data_preprocessing_pipeline</span> <span class="kn">import</span> <span class="n">ScheduleDataPreprocessor</span>
+<span class="kn">from</span> <span class="nn">.data_integration_pipeline</span> <span class="kn">import</span> <span class="n">ScheduleTripIntegrator</span>
+<span class="kn">from</span> <span class="nn">.data_analytics_pipeline</span> <span class="kn">import</span> <span class="n">DataAnalyticsPipeline</span><span class="p">,</span> <span class="n">UtilizationAnalyzer</span><span class="p">,</span> <span class="n">DistanceAnalyzer</span><span class="p">,</span> <span class="n">RouteAnalyzer</span>
+<span class="kn">from</span> <span class="nn">.vehicle_scheduling_pipeline</span> <span class="kn">import</span> <span class="n">VehicleSchedulingPipeline</span><span class="p">,</span> <span class="n">VSPSolver</span>
+
+<span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="ScheduleTripDataPipeline"><a class="viewcode-back" href="../../main_pipeline.html#pipelines.main_data_pipeline.ScheduleTripDataPipeline">[docs]</a><span class="k">class</span> <span class="nc">ScheduleTripDataPipeline</span><span class="p">:</span>
+    <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    Complete pipeline for preprocessing and integrating schedule and trip data.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    
+<div class="viewcode-block" id="ScheduleTripDataPipeline.__init__"><a class="viewcode-back" href="../../main_pipeline.html#pipelines.main_data_pipeline.ScheduleTripDataPipeline.__init__">[docs]</a>    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span>
+                 <span class="n">active_form4_path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+                 <span class="n">gtfs_routes_path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+                 <span class="n">gtfs_trips_path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+                 <span class="n">gtfs_stop_times_path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+                 <span class="n">gtfs_stops_path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+                 <span class="n">actual_trips_path</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">):</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Initialize the complete data pipeline.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            active_form4_path: Path to Active Form IV Excel file</span>
+<span class="sd">            gtfs_routes_path: Path to GTFS routes.txt file</span>
+<span class="sd">            gtfs_trips_path: Path to GTFS trips.txt file</span>
+<span class="sd">            gtfs_stop_times_path: Path to GTFS stop_times.txt file</span>
+<span class="sd">            gtfs_stops_path: Path to GTFS stops.txt file</span>
+<span class="sd">            actual_trips_path: Path to actual trips CSV file (optional)</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">preprocessor</span> <span class="o">=</span> <span class="n">ScheduleDataPreprocessor</span><span class="p">(</span>
+            <span class="n">active_form4_path</span><span class="o">=</span><span class="n">active_form4_path</span><span class="p">,</span>
+            <span class="n">gtfs_routes_path</span><span class="o">=</span><span class="n">gtfs_routes_path</span><span class="p">,</span>
+            <span class="n">gtfs_trips_path</span><span class="o">=</span><span class="n">gtfs_trips_path</span><span class="p">,</span>
+            <span class="n">gtfs_stop_times_path</span><span class="o">=</span><span class="n">gtfs_stop_times_path</span><span class="p">,</span>
+            <span class="n">gtfs_stops_path</span><span class="o">=</span><span class="n">gtfs_stops_path</span>
+        <span class="p">)</span>
+        
+        <span class="bp">self</span><span class="o">.</span><span class="n">actual_trips_path</span> <span class="o">=</span> <span class="n">actual_trips_path</span>
+        
+        <span class="bp">self</span><span class="o">.</span><span class="n">processed_schedule_data</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">integrated_data</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">analytics_results</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">analytics_pipeline</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">vsp_pipeline</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">vsp_results</span> <span class="o">=</span> <span class="kc">None</span></div>
+    
+<div class="viewcode-block" id="ScheduleTripDataPipeline.preprocess_schedule_data"><a class="viewcode-back" href="../../main_pipeline.html#pipelines.main_data_pipeline.ScheduleTripDataPipeline.preprocess_schedule_data">[docs]</a>    <span class="k">def</span> <span class="nf">preprocess_schedule_data</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span>
+                                 <span class="n">depot_list</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+                                 <span class="n">schedule_types</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+                                 <span class="n">route_prefix</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+                                 <span class="n">remove_missing_coords</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Preprocess schedule data.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            depot_list: List of depot names</span>
+<span class="sd">            schedule_types: List of schedule types</span>
+<span class="sd">            route_prefix: Optional route prefix to filter by</span>
+<span class="sd">            remove_missing_coords: Whether to remove schedules with missing coordinates</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            Processed schedule DataFrame</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Starting schedule data preprocessing...&quot;</span><span class="p">)</span>
+        
+        <span class="bp">self</span><span class="o">.</span><span class="n">processed_schedule_data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">preprocessor</span><span class="o">.</span><span class="n">process_complete</span><span class="p">(</span>
+            <span class="n">depot_list</span><span class="o">=</span><span class="n">depot_list</span><span class="p">,</span>
+            <span class="n">schedule_types</span><span class="o">=</span><span class="n">schedule_types</span><span class="p">,</span>
+            <span class="n">route_prefix</span><span class="o">=</span><span class="n">route_prefix</span><span class="p">,</span>
+            <span class="n">remove_missing_coords</span><span class="o">=</span><span class="n">remove_missing_coords</span>
+        <span class="p">)</span>
+        
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Schedule data preprocessing complete: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">processed_schedule_data</span><span class="p">)</span><span class="si">}</span><span class="s2"> trips&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">processed_schedule_data</span></div>
+    
+<div class="viewcode-block" id="ScheduleTripDataPipeline.integrate_with_actual_trips"><a class="viewcode-back" href="../../main_pipeline.html#pipelines.main_data_pipeline.ScheduleTripDataPipeline.integrate_with_actual_trips">[docs]</a>    <span class="k">def</span> <span class="nf">integrate_with_actual_trips</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span>
+                                   <span class="n">merge_on</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+                                   <span class="n">merge_strategy</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s1">&#39;left&#39;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Integrate processed schedule data with actual trip data.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            merge_on: List of columns to merge on (default: [&#39;Schedule Number&#39;, &#39;Trip Sequence&#39;])</span>
+<span class="sd">            merge_strategy: Merge strategy (&#39;left&#39;, &#39;right&#39;, &#39;inner&#39;, &#39;outer&#39;)</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            Integrated DataFrame</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">processed_schedule_data</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;Schedule data must be preprocessed first&quot;</span><span class="p">)</span>
+        
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">actual_trips_path</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;No actual trips path provided, skipping integration&quot;</span><span class="p">)</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">processed_schedule_data</span>
+        
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Starting data integration...&quot;</span><span class="p">)</span>
+        
+        <span class="n">integrator</span> <span class="o">=</span> <span class="n">ScheduleTripIntegrator</span><span class="p">(</span>
+            <span class="n">schedule_trip_master</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">processed_schedule_data</span><span class="p">,</span>
+            <span class="n">actual_trips_path</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">actual_trips_path</span>
+        <span class="p">)</span>
+        
+        <span class="n">integrator</span><span class="o">.</span><span class="n">load_actual_trips</span><span class="p">()</span>
+        
+        <span class="k">if</span> <span class="n">merge_on</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">merge_on</span> <span class="o">=</span> <span class="p">[</span><span class="s1">&#39;Schedule Number&#39;</span><span class="p">,</span> <span class="s1">&#39;Trip Sequence&#39;</span><span class="p">]</span>
+        
+        <span class="bp">self</span><span class="o">.</span><span class="n">integrated_data</span> <span class="o">=</span> <span class="n">integrator</span><span class="o">.</span><span class="n">integrate_with_actual_trips</span><span class="p">(</span>
+            <span class="n">on_columns</span><span class="o">=</span><span class="n">merge_on</span><span class="p">,</span>
+            <span class="n">merge_strategy</span><span class="o">=</span><span class="n">merge_strategy</span>
+        <span class="p">)</span>
+        
+        <span class="c1"># Validate integration</span>
+        <span class="n">is_valid</span><span class="p">,</span> <span class="n">issues</span> <span class="o">=</span> <span class="n">integrator</span><span class="o">.</span><span class="n">validate_integration</span><span class="p">()</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">is_valid</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Integration validation found issues: </span><span class="si">{</span><span class="n">issues</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+        
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Data integration complete: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">integrated_data</span><span class="p">)</span><span class="si">}</span><span class="s2"> records&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">integrated_data</span></div>
+    
+<div class="viewcode-block" id="ScheduleTripDataPipeline.create_updated_schedule_master"><a class="viewcode-back" href="../../main_pipeline.html#pipelines.main_data_pipeline.ScheduleTripDataPipeline.create_updated_schedule_master">[docs]</a>    <span class="k">def</span> <span class="nf">create_updated_schedule_master</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Schedule trip master is already generated from GTFS, so this returns the processed data.</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            Processed schedule trip master DataFrame (from GTFS)</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">processed_schedule_data</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;Schedule data must be preprocessed first&quot;</span><span class="p">)</span>
+        
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Schedule trip master is already generated from GTFS data&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">processed_schedule_data</span></div>
+    
+<div class="viewcode-block" id="ScheduleTripDataPipeline.classify_schedules"><a class="viewcode-back" href="../../main_pipeline.html#pipelines.main_data_pipeline.ScheduleTripDataPipeline.classify_schedules">[docs]</a>    <span class="k">def</span> <span class="nf">classify_schedules</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span>
+                          <span class="n">route_prefix</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+                          <span class="n">depot_keywords</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">]:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Classify schedules by dedication to a route.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            route_prefix: Route prefix to classify by</span>
+<span class="sd">            depot_keywords: Optional list of depot keywords to exclude</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            Tuple of (dedicated_df, non_dedicated_df, summary_df)</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">processed_schedule_data</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;Schedule data must be preprocessed first&quot;</span><span class="p">)</span>
+        
+        <span class="n">integrator</span> <span class="o">=</span> <span class="n">ScheduleTripIntegrator</span><span class="p">(</span>
+            <span class="n">schedule_trip_master</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">processed_schedule_data</span>
+        <span class="p">)</span>
+        
+        <span class="k">return</span> <span class="n">integrator</span><span class="o">.</span><span class="n">classify_schedules_by_dedication</span><span class="p">(</span>
+            <span class="n">trip_df</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">processed_schedule_data</span><span class="p">,</span>
+            <span class="n">route_prefix</span><span class="o">=</span><span class="n">route_prefix</span><span class="p">,</span>
+            <span class="n">depot_keywords</span><span class="o">=</span><span class="n">depot_keywords</span>
+        <span class="p">)</span></div>
+    
+<div class="viewcode-block" id="ScheduleTripDataPipeline.run_complete_pipeline"><a class="viewcode-back" href="../../main_pipeline.html#pipelines.main_data_pipeline.ScheduleTripDataPipeline.run_complete_pipeline">[docs]</a>    <span class="k">def</span> <span class="nf">run_complete_pipeline</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span>
+                              <span class="n">depot_list</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+                              <span class="n">schedule_types</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+                              <span class="n">route_prefix</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+                              <span class="n">remove_missing_coords</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+                              <span class="n">integrate_actual_trips</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+                              <span class="n">merge_on</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+                              <span class="n">merge_strategy</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s1">&#39;left&#39;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Run the complete preprocessing and integration pipeline.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            depot_list: List of depot names</span>
+<span class="sd">            schedule_types: List of schedule types</span>
+<span class="sd">            route_prefix: Optional route prefix to filter by</span>
+<span class="sd">            remove_missing_coords: Whether to remove schedules with missing coordinates</span>
+<span class="sd">            integrate_actual_trips: Whether to integrate with actual trips data</span>
+<span class="sd">            merge_on: List of columns to merge on for integration</span>
+<span class="sd">            merge_strategy: Merge strategy for integration</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            Final processed and integrated DataFrame</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Running complete data pipeline...&quot;</span><span class="p">)</span>
+        
+        <span class="c1"># Step 1: Preprocess schedule data</span>
+        <span class="n">processed_data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">preprocess_schedule_data</span><span class="p">(</span>
+            <span class="n">depot_list</span><span class="o">=</span><span class="n">depot_list</span><span class="p">,</span>
+            <span class="n">schedule_types</span><span class="o">=</span><span class="n">schedule_types</span><span class="p">,</span>
+            <span class="n">route_prefix</span><span class="o">=</span><span class="n">route_prefix</span><span class="p">,</span>
+            <span class="n">remove_missing_coords</span><span class="o">=</span><span class="n">remove_missing_coords</span>
+        <span class="p">)</span>
+        
+        <span class="c1"># Step 2: Integrate with actual trips if requested</span>
+        <span class="k">if</span> <span class="n">integrate_actual_trips</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">actual_trips_path</span><span class="p">:</span>
+            <span class="n">processed_data</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">integrate_with_actual_trips</span><span class="p">(</span>
+                <span class="n">merge_on</span><span class="o">=</span><span class="n">merge_on</span><span class="p">,</span>
+                <span class="n">merge_strategy</span><span class="o">=</span><span class="n">merge_strategy</span>
+            <span class="p">)</span>
+        
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Complete pipeline finished successfully&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">processed_data</span></div>
+    
+<div class="viewcode-block" id="ScheduleTripDataPipeline.run_analytics"><a class="viewcode-back" href="../../main_pipeline.html#pipelines.main_data_pipeline.ScheduleTripDataPipeline.run_analytics">[docs]</a>    <span class="k">def</span> <span class="nf">run_analytics</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span>
+                     <span class="n">route_prefix</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+                     <span class="n">classification_threshold</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.75</span><span class="p">,</span>
+                     <span class="n">depot_coordinates</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+                     <span class="n">generate_plots</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+                     <span class="n">output_dir</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Run analytics on processed data.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            route_prefix: Optional route prefix for filtering</span>
+<span class="sd">            classification_threshold: Threshold for schedule classification</span>
+<span class="sd">            depot_coordinates: Optional dictionary mapping depot names to (lat, lon) tuples</span>
+<span class="sd">            generate_plots: Whether to generate visualizations</span>
+<span class="sd">            output_dir: Optional directory for saving outputs</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            Dictionary with analytics results</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">data_to_analyze</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">integrated_data</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">integrated_data</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">processed_schedule_data</span>
+        
+        <span class="k">if</span> <span class="n">data_to_analyze</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;No data available for analytics. Run preprocessing first.&quot;</span><span class="p">)</span>
+        
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Starting analytics pipeline...&quot;</span><span class="p">)</span>
+        
+        <span class="bp">self</span><span class="o">.</span><span class="n">analytics_pipeline</span> <span class="o">=</span> <span class="n">DataAnalyticsPipeline</span><span class="p">(</span>
+            <span class="n">trip_data</span><span class="o">=</span><span class="n">data_to_analyze</span><span class="p">,</span>
+            <span class="n">depot_coordinates</span><span class="o">=</span><span class="n">depot_coordinates</span>
+        <span class="p">)</span>
+        
+        <span class="bp">self</span><span class="o">.</span><span class="n">analytics_results</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">analytics_pipeline</span><span class="o">.</span><span class="n">run_complete_analysis</span><span class="p">(</span>
+            <span class="n">route_prefix</span><span class="o">=</span><span class="n">route_prefix</span><span class="p">,</span>
+            <span class="n">classification_threshold</span><span class="o">=</span><span class="n">classification_threshold</span><span class="p">,</span>
+            <span class="n">generate_plots</span><span class="o">=</span><span class="n">generate_plots</span><span class="p">,</span>
+            <span class="n">output_dir</span><span class="o">=</span><span class="n">output_dir</span>
+        <span class="p">)</span>
+        
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Analytics pipeline finished successfully&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">analytics_results</span></div>
+    
+<div class="viewcode-block" id="ScheduleTripDataPipeline.get_utilization_analysis"><a class="viewcode-back" href="../../main_pipeline.html#pipelines.main_data_pipeline.ScheduleTripDataPipeline.get_utilization_analysis">[docs]</a>    <span class="k">def</span> <span class="nf">get_utilization_analysis</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get utilization analysis results.</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            Dictionary with utilization analysis</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">analytics_results</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;Analytics not run yet. Call run_analytics() first.&quot;</span><span class="p">)</span>
+        
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">analytics_results</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;utilization&#39;</span><span class="p">,</span> <span class="p">{})</span></div>
+    
+<div class="viewcode-block" id="ScheduleTripDataPipeline.get_distance_analysis"><a class="viewcode-back" href="../../main_pipeline.html#pipelines.main_data_pipeline.ScheduleTripDataPipeline.get_distance_analysis">[docs]</a>    <span class="k">def</span> <span class="nf">get_distance_analysis</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get distance analysis results.</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            Dictionary with distance analysis</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">analytics_results</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;Analytics not run yet. Call run_analytics() first.&quot;</span><span class="p">)</span>
+        
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">analytics_results</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;distance&#39;</span><span class="p">,</span> <span class="p">{})</span></div>
+    
+<div class="viewcode-block" id="ScheduleTripDataPipeline.get_route_analysis"><a class="viewcode-back" href="../../main_pipeline.html#pipelines.main_data_pipeline.ScheduleTripDataPipeline.get_route_analysis">[docs]</a>    <span class="k">def</span> <span class="nf">get_route_analysis</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get route analysis results.</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            Dictionary with route analysis</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">analytics_results</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;Analytics not run yet. Call run_analytics() first.&quot;</span><span class="p">)</span>
+        
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">analytics_results</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;route&#39;</span><span class="p">,</span> <span class="p">{})</span></div>
+    
+<div class="viewcode-block" id="ScheduleTripDataPipeline.get_classification_results"><a class="viewcode-back" href="../../main_pipeline.html#pipelines.main_data_pipeline.ScheduleTripDataPipeline.get_classification_results">[docs]</a>    <span class="k">def</span> <span class="nf">get_classification_results</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get schedule classification results.</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            Dictionary with classification results</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">analytics_results</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;Analytics not run yet. Call run_analytics() first.&quot;</span><span class="p">)</span>
+        
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">analytics_results</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;classification&#39;</span><span class="p">,</span> <span class="p">{})</span></div>
+    
+<div class="viewcode-block" id="ScheduleTripDataPipeline.get_data_summary"><a class="viewcode-back" href="../../main_pipeline.html#pipelines.main_data_pipeline.ScheduleTripDataPipeline.get_data_summary">[docs]</a>    <span class="k">def</span> <span class="nf">get_data_summary</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get summary statistics of processed data.</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            Dictionary with summary statistics</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">data_to_summarize</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">integrated_data</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">integrated_data</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">processed_schedule_data</span>
+        
+        <span class="k">if</span> <span class="n">data_to_summarize</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;error&quot;</span><span class="p">:</span> <span class="s2">&quot;No data processed&quot;</span><span class="p">}</span>
+        
+        <span class="n">summary</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">&quot;total_trips&quot;</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">data_to_summarize</span><span class="p">),</span>
+            <span class="s2">&quot;total_schedules&quot;</span><span class="p">:</span> <span class="n">data_to_summarize</span><span class="p">[</span><span class="s1">&#39;Schedule Number&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">nunique</span><span class="p">()</span> <span class="k">if</span> <span class="s1">&#39;Schedule Number&#39;</span> <span class="ow">in</span> <span class="n">data_to_summarize</span><span class="o">.</span><span class="n">columns</span> <span class="k">else</span> <span class="mi">0</span><span class="p">,</span>
+            <span class="s2">&quot;total_routes&quot;</span><span class="p">:</span> <span class="n">data_to_summarize</span><span class="p">[</span><span class="s1">&#39;Route Number&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">nunique</span><span class="p">()</span> <span class="k">if</span> <span class="s1">&#39;Route Number&#39;</span> <span class="ow">in</span> <span class="n">data_to_summarize</span><span class="o">.</span><span class="n">columns</span> <span class="k">else</span> <span class="mi">0</span><span class="p">,</span>
+        <span class="p">}</span>
+        
+        <span class="k">if</span> <span class="s1">&#39;Depot Identifier&#39;</span> <span class="ow">in</span> <span class="n">data_to_summarize</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+            <span class="n">summary</span><span class="p">[</span><span class="s2">&quot;total_depots&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">data_to_summarize</span><span class="p">[</span><span class="s1">&#39;Depot Identifier&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">nunique</span><span class="p">()</span>
+            <span class="n">summary</span><span class="p">[</span><span class="s2">&quot;depot_distribution&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">data_to_summarize</span><span class="p">[</span><span class="s1">&#39;Depot Identifier&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">value_counts</span><span class="p">()</span><span class="o">.</span><span class="n">to_dict</span><span class="p">()</span>
+        
+        <span class="k">if</span> <span class="s1">&#39;Start Time&#39;</span> <span class="ow">in</span> <span class="n">data_to_summarize</span><span class="o">.</span><span class="n">columns</span> <span class="ow">and</span> <span class="s1">&#39;End Time&#39;</span> <span class="ow">in</span> <span class="n">data_to_summarize</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+            <span class="n">summary</span><span class="p">[</span><span class="s2">&quot;time_range&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="s2">&quot;earliest_start&quot;</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">data_to_summarize</span><span class="p">[</span><span class="s1">&#39;Start Time&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">min</span><span class="p">()),</span>
+                <span class="s2">&quot;latest_end&quot;</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">data_to_summarize</span><span class="p">[</span><span class="s1">&#39;End Time&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">max</span><span class="p">())</span>
+            <span class="p">}</span>
+        
+        <span class="k">if</span> <span class="s1">&#39;Trip Duration (min)&#39;</span> <span class="ow">in</span> <span class="n">data_to_summarize</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+            <span class="n">summary</span><span class="p">[</span><span class="s2">&quot;duration_stats&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="s2">&quot;mean&quot;</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">data_to_summarize</span><span class="p">[</span><span class="s1">&#39;Trip Duration (min)&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">()),</span>
+                <span class="s2">&quot;median&quot;</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">data_to_summarize</span><span class="p">[</span><span class="s1">&#39;Trip Duration (min)&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">median</span><span class="p">()),</span>
+                <span class="s2">&quot;min&quot;</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">data_to_summarize</span><span class="p">[</span><span class="s1">&#39;Trip Duration (min)&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">min</span><span class="p">()),</span>
+                <span class="s2">&quot;max&quot;</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">data_to_summarize</span><span class="p">[</span><span class="s1">&#39;Trip Duration (min)&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">max</span><span class="p">())</span>
+            <span class="p">}</span>
+        
+        <span class="k">return</span> <span class="n">summary</span></div>
+    
+<div class="viewcode-block" id="ScheduleTripDataPipeline.save_processed_data"><a class="viewcode-back" href="../../main_pipeline.html#pipelines.main_data_pipeline.ScheduleTripDataPipeline.save_processed_data">[docs]</a>    <span class="k">def</span> <span class="nf">save_processed_data</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">output_path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">format</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s1">&#39;csv&#39;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Save processed data to file.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            output_path: Path to save the file</span>
+<span class="sd">            format: File format (&#39;csv&#39; or &#39;excel&#39;)</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">data_to_save</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">integrated_data</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">integrated_data</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">processed_schedule_data</span>
+        
+        <span class="k">if</span> <span class="n">data_to_save</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;No data to save&quot;</span><span class="p">)</span>
+        
+        <span class="k">if</span> <span class="nb">format</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="s1">&#39;csv&#39;</span><span class="p">:</span>
+            <span class="n">data_to_save</span><span class="o">.</span><span class="n">to_csv</span><span class="p">(</span><span class="n">output_path</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Saved processed data to </span><span class="si">{</span><span class="n">output_path</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="nb">format</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">in</span> <span class="p">[</span><span class="s1">&#39;excel&#39;</span><span class="p">,</span> <span class="s1">&#39;xlsx&#39;</span><span class="p">]:</span>
+            <span class="n">data_to_save</span><span class="o">.</span><span class="n">to_excel</span><span class="p">(</span><span class="n">output_path</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Saved processed data to </span><span class="si">{</span><span class="n">output_path</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Unsupported format: </span><span class="si">{</span><span class="nb">format</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span></div>
+    
+<div class="viewcode-block" id="ScheduleTripDataPipeline.run_vehicle_scheduling"><a class="viewcode-back" href="../../main_pipeline.html#pipelines.main_data_pipeline.ScheduleTripDataPipeline.run_vehicle_scheduling">[docs]</a>    <span class="k">def</span> <span class="nf">run_vehicle_scheduling</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span>
+                              <span class="n">depot_coordinates</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]],</span>
+                              <span class="n">fleet_sizes</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span>
+                              <span class="n">operating_cost_multiplier</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">80.0</span><span class="p">,</span>
+                              <span class="n">fixed_cost_multiplier</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">16000.0</span><span class="p">,</span>
+                              <span class="n">avg_speed</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">25.0</span><span class="p">,</span>
+                              <span class="n">max_dist_zero_time</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.5</span><span class="p">,</span>
+                              <span class="n">solver_output</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+                              <span class="n">generate_plots</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+                              <span class="n">output_file</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;vehicle_gantt.html&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Run Vehicle Scheduling Problem optimization.</span>
+<span class="sd">        </span>
+<span class="sd">        This method extracts trip data from preprocessing pipeline and solves VSP</span>
+<span class="sd">        to assign trips to vehicles optimally.</span>
+<span class="sd">        </span>
+<span class="sd">        Args:</span>
+<span class="sd">            depot_coordinates: Dictionary mapping depot names to (lat, lon) tuples</span>
+<span class="sd">                Example: {&quot;Depot-08&quot;: (12.9716, 77.5946)}</span>
+<span class="sd">            fleet_sizes: Dictionary mapping depot names to fleet sizes</span>
+<span class="sd">                Example: {&quot;Depot-08&quot;: 5, &quot;Depot-17&quot;: 2}</span>
+<span class="sd">            operating_cost_multiplier: Cost per km for operating trips (default: 80.0)</span>
+<span class="sd">            fixed_cost_multiplier: Fixed cost per vehicle (default: 16000.0)</span>
+<span class="sd">            avg_speed: Average speed for deadhead calculations in km/h (default: 25.0)</span>
+<span class="sd">            max_dist_zero_time: Maximum distance (km) allowed for zero-time deadhead (default: 1.5)</span>
+<span class="sd">            solver_output: Whether to show solver output (default: False)</span>
+<span class="sd">            generate_plots: Whether to generate Gantt chart visualization (default: True)</span>
+<span class="sd">            output_file: Path for output Gantt chart HTML file (default: &quot;vehicle_gantt.html&quot;)</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            Dictionary with VSP results:</span>
+<span class="sd">                - &#39;results&#39;: Dictionary with results for each depot</span>
+<span class="sd">                - &#39;vehicle_schedules&#39;: DataFrame with vehicle schedule information</span>
+<span class="sd">                - &#39;summary&#39;: Summary statistics</span>
+<span class="sd">        </span>
+<span class="sd">        Raises:</span>
+<span class="sd">            ValueError: If no processed data is available</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">data_to_use</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">integrated_data</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">integrated_data</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">processed_schedule_data</span>
+        
+        <span class="k">if</span> <span class="n">data_to_use</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;No processed data available. Run preprocessing first.&quot;</span><span class="p">)</span>
+        
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Starting Vehicle Scheduling Problem optimization...&quot;</span><span class="p">)</span>
+        
+        <span class="c1"># Ensure trip data has required columns for VSP</span>
+        <span class="n">required_cols</span> <span class="o">=</span> <span class="p">[</span><span class="s1">&#39;Schedule Number&#39;</span><span class="p">,</span> <span class="s1">&#39;Trip Sequence&#39;</span><span class="p">,</span> <span class="s1">&#39;Start Time&#39;</span><span class="p">,</span> <span class="s1">&#39;End Time&#39;</span><span class="p">,</span>
+                        <span class="s1">&#39;Start Bus Stop ID&#39;</span><span class="p">,</span> <span class="s1">&#39;End Bus Stop ID&#39;</span><span class="p">]</span>
+        <span class="n">missing_cols</span> <span class="o">=</span> <span class="p">[</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">required_cols</span> <span class="k">if</span> <span class="n">c</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">data_to_use</span><span class="o">.</span><span class="n">columns</span><span class="p">]</span>
+        
+        <span class="k">if</span> <span class="n">missing_cols</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Missing required columns for VSP: </span><span class="si">{</span><span class="n">missing_cols</span><span class="si">}</span><span class="s2">. &quot;</span>
+                           <span class="sa">f</span><span class="s2">&quot;Ensure data has been preprocessed with location information.&quot;</span><span class="p">)</span>
+        
+        <span class="c1"># Ensure coordinates are present</span>
+        <span class="n">coord_cols</span> <span class="o">=</span> <span class="p">[</span><span class="s1">&#39;start_lat&#39;</span><span class="p">,</span> <span class="s1">&#39;start_lon&#39;</span><span class="p">,</span> <span class="s1">&#39;end_lat&#39;</span><span class="p">,</span> <span class="s1">&#39;end_lon&#39;</span><span class="p">]</span>
+        <span class="n">missing_coords</span> <span class="o">=</span> <span class="p">[</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">coord_cols</span> <span class="k">if</span> <span class="n">c</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">data_to_use</span><span class="o">.</span><span class="n">columns</span><span class="p">]</span>
+        
+        <span class="k">if</span> <span class="n">missing_coords</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Missing coordinate columns: </span><span class="si">{</span><span class="n">missing_coords</span><span class="si">}</span><span class="s2">. &quot;</span>
+                          <span class="sa">f</span><span class="s2">&quot;VSP will attempt to build distance matrix from available data.&quot;</span><span class="p">)</span>
+        
+        <span class="c1"># Initialize VSP pipeline</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">vsp_pipeline</span> <span class="o">=</span> <span class="n">VehicleSchedulingPipeline</span><span class="p">(</span>
+            <span class="n">trip_data</span><span class="o">=</span><span class="n">data_to_use</span><span class="p">,</span>
+            <span class="n">depot_coordinates</span><span class="o">=</span><span class="n">depot_coordinates</span><span class="p">,</span>
+            <span class="n">fleet_sizes</span><span class="o">=</span><span class="n">fleet_sizes</span><span class="p">,</span>
+            <span class="n">operating_cost_multiplier</span><span class="o">=</span><span class="n">operating_cost_multiplier</span><span class="p">,</span>
+            <span class="n">fixed_cost_multiplier</span><span class="o">=</span><span class="n">fixed_cost_multiplier</span><span class="p">,</span>
+            <span class="n">avg_speed</span><span class="o">=</span><span class="n">avg_speed</span><span class="p">,</span>
+            <span class="n">max_dist_zero_time</span><span class="o">=</span><span class="n">max_dist_zero_time</span>
+        <span class="p">)</span>
+        
+        <span class="c1"># Solve VSP for all depots</span>
+        <span class="n">results</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">vsp_pipeline</span><span class="o">.</span><span class="n">solve_multi_depot</span><span class="p">(</span><span class="n">solver_output</span><span class="o">=</span><span class="n">solver_output</span><span class="p">)</span>
+        
+        <span class="c1"># Get vehicle schedules</span>
+        <span class="n">vehicle_schedules</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">vsp_pipeline</span><span class="o">.</span><span class="n">get_vehicle_schedules</span><span class="p">()</span>
+        
+        <span class="c1"># Generate summary</span>
+        <span class="n">total_trips_served</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;trips_served&#39;</span><span class="p">,</span> <span class="p">[]))</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">results</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
+        <span class="n">total_vehicles</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;vehicle_paths&#39;</span><span class="p">,</span> <span class="p">{}))</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">results</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
+        <span class="n">total_trips</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">data_to_use</span><span class="p">)</span>
+        <span class="n">total_unused_vehicles</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;unused_vehicles_count&#39;</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">results</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
+        
+        <span class="n">summary</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s1">&#39;total_trips&#39;</span><span class="p">:</span> <span class="n">total_trips</span><span class="p">,</span>
+            <span class="s1">&#39;total_trips_served&#39;</span><span class="p">:</span> <span class="n">total_trips_served</span><span class="p">,</span>
+            <span class="s1">&#39;total_unassigned_trips&#39;</span><span class="p">:</span> <span class="n">total_trips</span> <span class="o">-</span> <span class="n">total_trips_served</span><span class="p">,</span>
+            <span class="s1">&#39;coverage_rate&#39;</span><span class="p">:</span> <span class="n">total_trips_served</span> <span class="o">/</span> <span class="n">total_trips</span> <span class="k">if</span> <span class="n">total_trips</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="mf">0.0</span><span class="p">,</span>
+            <span class="s1">&#39;total_vehicles_used&#39;</span><span class="p">:</span> <span class="n">total_vehicles</span><span class="p">,</span>
+            <span class="s1">&#39;total_unused_vehicles&#39;</span><span class="p">:</span> <span class="n">total_unused_vehicles</span><span class="p">,</span>
+            <span class="s1">&#39;depot_summary&#39;</span><span class="p">:</span> <span class="p">{}</span>
+        <span class="p">}</span>
+        
+        <span class="k">for</span> <span class="n">depot_name</span><span class="p">,</span> <span class="n">result</span> <span class="ow">in</span> <span class="n">results</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="n">trips_served</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;trips_served&#39;</span><span class="p">,</span> <span class="p">[]))</span>
+            <span class="n">vehicles_used</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;vehicle_paths&#39;</span><span class="p">,</span> <span class="p">{}))</span>
+            <span class="n">unused_vehicles</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;unused_vehicles_count&#39;</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+            <span class="n">fleet_size</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;fleet_size&#39;</span><span class="p">,</span> <span class="n">fleet_sizes</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">depot_name</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
+            <span class="n">summary</span><span class="p">[</span><span class="s1">&#39;depot_summary&#39;</span><span class="p">][</span><span class="n">depot_name</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="s1">&#39;trips_served&#39;</span><span class="p">:</span> <span class="n">trips_served</span><span class="p">,</span>
+                <span class="s1">&#39;vehicles_used&#39;</span><span class="p">:</span> <span class="n">vehicles_used</span><span class="p">,</span>
+                <span class="s1">&#39;unused_vehicles&#39;</span><span class="p">:</span> <span class="n">unused_vehicles</span><span class="p">,</span>
+                <span class="s1">&#39;fleet_size&#39;</span><span class="p">:</span> <span class="n">fleet_size</span>
+            <span class="p">}</span>
+        
+        <span class="c1"># Generate visualization if requested</span>
+        <span class="k">if</span> <span class="n">generate_plots</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">vsp_pipeline</span><span class="o">.</span><span class="n">plot_all_vehicles</span><span class="p">(</span><span class="n">output_file</span><span class="o">=</span><span class="n">output_file</span><span class="p">)</span>
+        
+        <span class="bp">self</span><span class="o">.</span><span class="n">vsp_results</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s1">&#39;results&#39;</span><span class="p">:</span> <span class="n">results</span><span class="p">,</span>
+            <span class="s1">&#39;vehicle_schedules&#39;</span><span class="p">:</span> <span class="n">vehicle_schedules</span><span class="p">,</span>
+            <span class="s1">&#39;summary&#39;</span><span class="p">:</span> <span class="n">summary</span>
+        <span class="p">}</span>
+        
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;VSP optimization complete: </span><span class="si">{</span><span class="n">total_trips_served</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">total_trips</span><span class="si">}</span><span class="s2"> trips served &quot;</span>
+                   <span class="sa">f</span><span class="s2">&quot;using </span><span class="si">{</span><span class="n">total_vehicles</span><span class="si">}</span><span class="s2"> vehicles&quot;</span><span class="p">)</span>
+        
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">vsp_results</span></div>
+    
+<div class="viewcode-block" id="ScheduleTripDataPipeline.get_vsp_results"><a class="viewcode-back" href="../../main_pipeline.html#pipelines.main_data_pipeline.ScheduleTripDataPipeline.get_vsp_results">[docs]</a>    <span class="k">def</span> <span class="nf">get_vsp_results</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get Vehicle Scheduling Problem results.</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            Dictionary with VSP results</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">vsp_results</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;VSP not run yet. Call run_vehicle_scheduling() first.&quot;</span><span class="p">)</span>
+        
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">vsp_results</span></div>
+    
+<div class="viewcode-block" id="ScheduleTripDataPipeline.get_vehicle_schedules"><a class="viewcode-back" href="../../main_pipeline.html#pipelines.main_data_pipeline.ScheduleTripDataPipeline.get_vehicle_schedules">[docs]</a>    <span class="k">def</span> <span class="nf">get_vehicle_schedules</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
+        <span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Get vehicle schedules as DataFrame.</span>
+<span class="sd">        </span>
+<span class="sd">        Returns:</span>
+<span class="sd">            DataFrame with vehicle schedule information</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">vsp_results</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;VSP not run yet. Call run_vehicle_scheduling() first.&quot;</span><span class="p">)</span>
+        
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">vsp_results</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;vehicle_schedules&#39;</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">())</span></div></div>
+
+</pre></div>
+
+            <div class="clearer"></div>
+          </div>
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="main navigation">
+        <div class="sphinxsidebarwrapper">
+<div id="searchbox" style="display: none" role="search">
+  <h3 id="searchlabel">Quick search</h3>
+    <div class="searchformwrapper">
+    <form class="search" action="../../search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</div>
+<script>document.getElementById('searchbox').style.display = "block"</script>
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="related" role="navigation" aria-label="related navigation">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="../../genindex.html" title="General Index"
+             >index</a></li>
+        <li class="right" >
+          <a href="../../py-modindex.html" title="Python Module Index"
+             >modules</a> |</li>
+        <li class="nav-item nav-item-0"><a href="../../index.html">Transport Stack Data Pipelines 1.0.0 documentation</a> &#187;</li>
+          <li class="nav-item nav-item-1"><a href="../index.html" >Module code</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">pipelines.main_data_pipeline</a></li> 
+      </ul>
+    </div>
+    <div class="footer" role="contentinfo">
+        &#169; Copyright 2025, Transport Stack.
+      Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 5.0.2.
+    </div>
+  </body>
+</html>

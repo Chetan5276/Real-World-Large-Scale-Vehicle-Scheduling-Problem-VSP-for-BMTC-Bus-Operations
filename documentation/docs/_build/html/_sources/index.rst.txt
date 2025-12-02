@@ -1,0 +1,28 @@
+Transport Stack Data Pipelines Documentation
+=============================================
+
+Welcome to the comprehensive documentation for the Transport Stack Data Pipelines.
+
+This documentation covers all aspects of the data processing pipelines including preprocessing, integration, analytics, vehicle scheduling optimization (VSP), and utilities.
+
+.. toctree::
+   :maxdepth: 2
+   :caption: Contents:
+
+   overview
+   preprocessing
+   integration
+   analytics
+   main_pipeline
+   vsp
+   utils
+   examples
+   api_reference
+
+Indices and tables
+==================
+
+* :ref:`genindex`
+* :ref:`modindex`
+* :ref:`search`
+
