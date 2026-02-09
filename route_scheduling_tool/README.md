@@ -195,7 +195,6 @@ route_scheduling_tool/
 │   ├── vsp_handler.py       # VSP optimization logic
 │   └── validation_handler.py # Input validation logic
 ├── README.md                 # This file
-├── QUICKSTART.md            # Quick start guide
 └── run.sh                   # Run script
 ```
 
@@ -334,39 +333,6 @@ logging.basicConfig(level=logging.DEBUG)
 - **Route Analysis**: ~2-5 seconds (first run), <1 second (cached)
 - **VSP Optimization**: Varies by route size (typically 30 seconds - 5 minutes)
 
-## 🔄 Recent Updates
-
-### Version 2.0 (Latest)
-
-#### Architecture Improvements
-- ✅ Modular code structure (config/, utils/, handlers/)
-- ✅ Centralized session state management (SessionStateManager)
-- ✅ Constants extraction (no magic numbers)
-- ✅ Comprehensive type hints
-- ✅ Improved error handling
-
-#### Features Added
-- ✅ Multi-Depot VSP optimization integration
-- ✅ Mandatory trips management with validation
-- ✅ Interval adjustments by time period
-- ✅ Pre-optimization timetable visualization
-- ✅ Extra vehicles allocation with detailed reporting
-- ✅ Idleness ratio calculation
-- ✅ Schedule timing display
-
-#### UI/UX Improvements
-- ✅ Increased sidebar width (25%)
-- ✅ Improved sidebar collapse behavior
-- ✅ Better error messages with actionable steps
-- ✅ Input validation and sanitization
-- ✅ Left-aligned tables
-- ✅ User-friendly period names
-
-#### Performance Improvements
-- ✅ Enhanced caching strategy
-- ✅ Optimized data loading
-- ✅ Reduced code duplication (~750 lines removed)
-
 ## 📝 Development
 
 ### Code Structure
@@ -415,7 +381,3 @@ For issues or questions:
 3. Check error messages for actionable steps
 4. Contact the development team
 
----
-
-**Last Updated**: 2025-01-25  
-**Version**: 2.0

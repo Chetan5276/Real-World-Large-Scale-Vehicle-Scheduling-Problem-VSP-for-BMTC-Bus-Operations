@@ -508,10 +508,99 @@ class VSPDepotOptimizer:
             logger.info(f"Saved unused vehicles list to {output_path / unused_vehicles_filename}")
             logger.info(f"Total unused vehicles: {len(unused_vehicles_list)}")
 
+        # Save schedule_trip_master format
+        try:
+            schedule_trip_master = self.convert_to_schedule_trip_master()
+            if not schedule_trip_master.empty:
+                schedule_trip_master_filename = f'schedule_trip_master_{file_id}.csv'
+                schedule_trip_master.to_csv(output_path / schedule_trip_master_filename, index=False)
+                logger.info(f"Saved schedule trip master to {output_path / schedule_trip_master_filename}")
+            else:
+                logger.warning("Schedule trip master is empty. Not saving.")
+        except Exception as e:
+            logger.error(f"Error saving schedule trip master: {e}", exc_info=True)
+
         logger.info(f"\nAll VSP outputs saved to: {output_path.absolute()}")
         logger.info(f"File identifier: {file_id}")
 
         return vsp_results
+
+    def convert_to_schedule_trip_master(self) -> pd.DataFrame:
+        """
+        Convert VSP optimization results to schedule_trip_master format.
+        
+        This function takes vehicle assignments from the VSP solution and converts them
+        to the schedule_trip_master DataFrame format used for optimization.
+        
+        Returns:
+            DataFrame in schedule_trip_master format with Vehicle_ID column added.
+            Columns include: Schedule Number, Trip Sequence, Route Number, Direction,
+            Start Bus Stop ID, Start Time, End Bus Stop ID, End Time, start_lat, start_lon,
+            end_lat, end_lon, Vehicle_ID, and other columns from original trip data.
+        """
+        if self.vsp_results is None:
+            raise ValueError("No results available. Run optimization first.")
+        
+        if self.processed_data is None or self.processed_data.empty:
+            raise ValueError("No processed data available. Run load_and_preprocess() first.")
+        
+        # Get vehicle schedules from pipeline
+        vehicle_schedules = self.pipeline.get_vehicle_schedules()
+        
+        if vehicle_schedules.empty:
+            logger.warning("No vehicle schedules found. Returning empty DataFrame.")
+            return pd.DataFrame()
+        
+        # Build schedule_trip_master from vehicle schedules and processed_data
+        # vehicle_schedules has: Depot, Vehicle_ID, Sequence, Schedule Number, Trip Sequence, Trip ID, Start Bus Stop ID, End Bus Stop ID, Start Time, End Time
+        # We need to merge with processed_data to get all other columns (Route Number, Direction, coordinates, etc.)
+        
+        if 'Trip ID' not in vehicle_schedules.columns:
+            logger.warning("Trip ID column not found in vehicle schedules. Cannot merge with trip data.")
+            return pd.DataFrame()
+        
+        # Merge with processed_data to get all original columns
+        # Use Trip ID as the key
+        schedule_trip_master = vehicle_schedules.merge(
+            self.processed_data,
+            on='Trip ID',
+            how='left',
+            suffixes=('', '_original')
+        )
+        
+        # Remove duplicate columns (keep original ones from processed_data)
+        # Drop columns that end with '_original' and also drop columns from vehicle_schedules that duplicate processed_data
+        columns_to_drop = [col for col in schedule_trip_master.columns if col.endswith('_original')]
+        
+        # Also drop duplicate columns from vehicle_schedules that exist in processed_data
+        # Keep Vehicle_ID, Sequence from vehicle_schedules, but use data from processed_data for others
+        vehicle_schedule_cols_to_keep = ['Vehicle_ID', 'Sequence', 'Depot']
+        for col in vehicle_schedules.columns:
+            if col not in vehicle_schedule_cols_to_keep and col in self.processed_data.columns:
+                if col in schedule_trip_master.columns and f"{col}_original" not in columns_to_drop:
+                    # Keep the original from processed_data, drop the one from vehicle_schedules
+                    if col in schedule_trip_master.columns:
+                        # Both exist, drop the non-original one (keep the one from processed_data)
+                        if col in schedule_trip_master.columns:
+                            # The merge already handled this with suffixes, so we just need to drop _original
+                            pass
+        
+        schedule_trip_master = schedule_trip_master.drop(columns=columns_to_drop)
+        
+        # Ensure Vehicle_ID column is present
+        if 'Vehicle_ID' not in schedule_trip_master.columns:
+            logger.warning("Vehicle_ID column not found after merge. This should not happen.")
+        
+        # Sort by Vehicle_ID, then by Start Time for consistent output
+        if 'Vehicle_ID' in schedule_trip_master.columns and 'Start Time' in schedule_trip_master.columns:
+            schedule_trip_master = schedule_trip_master.sort_values(
+                by=['Vehicle_ID', 'Start Time']
+            ).reset_index(drop=True)
+        
+        logger.info(f"Converted {len(schedule_trip_master)} trips to schedule_trip_master format")
+        logger.info(f"Vehicles: {schedule_trip_master['Vehicle_ID'].nunique() if 'Vehicle_ID' in schedule_trip_master.columns else 'N/A'}")
+        
+        return schedule_trip_master
 
     def print_results(self):
         """Print optimization results summary."""

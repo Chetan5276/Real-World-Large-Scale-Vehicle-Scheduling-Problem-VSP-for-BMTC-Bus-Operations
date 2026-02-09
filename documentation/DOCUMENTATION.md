@@ -385,6 +385,20 @@ python precompute_distance_caches.py
 python vsp-depot.py --depots 52 --schedule-types "General Shift" --version ver2
 ```
 
+### Example 4: Night Out VSP (before/after distance)
+
+```bash
+python night-out-vsp.py --depot 08
+```
+Requires pre-computed depot distance matrix in `data/distance_matrices/depot/`. See [NIGHT_OUT_VSP.md](../NIGHT_OUT_VSP.md).
+
+### Example 5: Alternate MIP Night Out
+
+```bash
+python run_alternate_mip_night_out.py Depot-08
+```
+See [ALTERNATE_MIP_README.md](../ALTERNATE_MIP_README.md).
+
 ## Road Network Distance Engine
 
 ### Overview
@@ -405,6 +419,9 @@ The Road Network Distance Engine replaces Haversine distance calculations with a
 
 **Interlining Distances**: `data/interlining_distances/Depot-XX-Interlining-Distances.parquet`
 - Matrix format with start/end stop IDs as index/columns
+
+**Depot/route distance matrices**: `data/distance_matrices/depot/`, `data/distance_matrices/route/`
+- Used by Night Out VSP and alternate MIP; can be produced by pre-computation or road network engine.
 
 ## Vehicle Scheduling Problem
 
@@ -478,7 +495,8 @@ The VSP is formulated as a network flow problem with:
 
 ## Additional Resources
 
-- **Sphinx Documentation**: `documentation/docs/_build/html/index.html`
-- **Pydoc HTML**: `documentation/PIPELINES_PYDOC_COMBINED_DOCUMENTATION.html`
+- **Root docs**: [README.md](../README.md), [VSP.md](../VSP.md), [NIGHT_OUT_VSP.md](../NIGHT_OUT_VSP.md), [ALTERNATE_MIP_README.md](../ALTERNATE_MIP_README.md)
+- **Sphinx**: `documentation/docs/_build/html/index.html`
+- **Pydoc**: `documentation/PIPELINES_PYDOC_COMBINED_DOCUMENTATION.html`
 - **Examples**: `pipelines/example_pipeline_usage.py`, `pipelines/example_vsp_usage.py`
 

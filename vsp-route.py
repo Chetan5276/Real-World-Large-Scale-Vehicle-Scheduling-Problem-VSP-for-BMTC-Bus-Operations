@@ -554,6 +554,65 @@ class VSPRouteOptimizer:
         
         return f"{route_str}_{schedule_str}_{depot_str}_{version_str}"
 
+    def convert_to_schedule_trip_master(self, vehicle_assignments: Optional[Dict[str, List[str]]] = None) -> pd.DataFrame:
+        """
+        Convert VSP optimization results to schedule_trip_master format.
+        
+        This function takes vehicle assignments from the VSP solution and converts them
+        to the schedule_trip_master DataFrame format used for optimization.
+        
+        Args:
+            vehicle_assignments: Dictionary mapping vehicle IDs to lists of trip IDs.
+                If None, uses self.vsp_results['depot_vehicle_assignments']
+        
+        Returns:
+            DataFrame in schedule_trip_master format with Vehicle_ID column added.
+            Columns include: Schedule Number, Trip Sequence, Route Number, Direction,
+            Start Bus Stop ID, Start Time, End Bus Stop ID, End Time, start_lat, start_lon,
+            end_lat, end_lon, Vehicle_ID, and other columns from original trip data.
+        """
+        if vehicle_assignments is None:
+            if self.vsp_results is None:
+                raise ValueError("No results available. Run optimization first.")
+            vehicle_assignments = self.vsp_results.get('depot_vehicle_assignments', {})
+        
+        if not vehicle_assignments:
+            logger.warning("No vehicle assignments found. Returning empty DataFrame.")
+            return pd.DataFrame()
+        
+        df = self.vsp_results.get('original_df')
+        if df is None or df.empty:
+            raise ValueError("No original trip data available. Run optimization first.")
+        
+        # Build vehicle timetables
+        vehicle_timetables = []
+        
+        for vehicle_id, trip_ids in vehicle_assignments.items():
+            for trip_id in trip_ids:
+                trip_row = df[df["Trip ID"] == trip_id]
+                if not trip_row.empty:
+                    row = trip_row.iloc[0].copy()
+                    row['Vehicle_ID'] = vehicle_id
+                    vehicle_timetables.append(row.to_dict())
+        
+        # Convert to DataFrame
+        schedule_trip_master = pd.DataFrame(vehicle_timetables)
+        
+        # Ensure Vehicle_ID column is present
+        if 'Vehicle_ID' not in schedule_trip_master.columns:
+            logger.warning("Vehicle_ID column not found in output. This should not happen.")
+        
+        # Sort by Vehicle_ID, then by Start Time for consistent output
+        if 'Vehicle_ID' in schedule_trip_master.columns and 'Start Time' in schedule_trip_master.columns:
+            schedule_trip_master = schedule_trip_master.sort_values(
+                by=['Vehicle_ID', 'Start Time']
+            ).reset_index(drop=True)
+        
+        logger.info(f"Converted {len(schedule_trip_master)} trips to schedule_trip_master format")
+        logger.info(f"Vehicles: {len(vehicle_assignments)}")
+        
+        return schedule_trip_master
+
     def save_results(self, output_dir: str = "vsp-output", file_identifier: str = None, route_number: str = None):
         """
         Save VSP optimization results to CSV files and generate visualizations.
@@ -695,6 +754,18 @@ class VSPRouteOptimizer:
                 df, depot_vehicle_assignments, deadheads_df,
                 output_path / f"vehicle_gantt_{file_identifier}.html"
             )
+        
+        # Save schedule_trip_master format
+        try:
+            schedule_trip_master = self.convert_to_schedule_trip_master()
+            if not schedule_trip_master.empty:
+                schedule_trip_master_filename = f'schedule_trip_master_{file_identifier}.csv'
+                schedule_trip_master.to_csv(output_path / schedule_trip_master_filename, index=False)
+                logger.info(f"Saved schedule trip master to {output_path / schedule_trip_master_filename}")
+            else:
+                logger.warning("Schedule trip master is empty. Not saving.")
+        except Exception as e:
+            logger.error(f"Error saving schedule trip master: {e}", exc_info=True)
 
     def _plot_vehicle_gantt(self, df: pd.DataFrame, depot_vehicle_assignments: Dict[str, List[str]], 
                            output_file: Path):

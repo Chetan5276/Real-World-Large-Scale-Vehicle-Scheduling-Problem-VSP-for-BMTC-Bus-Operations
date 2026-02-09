@@ -25,15 +25,19 @@ The documentation is available in three formats:
 
 ## Documentation Organization
 
-### Markdown Documentation
+### Markdown Documentation (root)
 
-- **README.md**: Main entry point, quick start, key features
-- **documentation/DOCUMENTATION.md**: Complete reference guide with:
+- **README.md**: Main entry point, quick start, scripts, repository structure
+- **VSP.md**: Depot VSP usage (vsp-depot.py)
+- **NIGHT_OUT_VSP.md**: Night Out VSP before/after script (night-out-vsp.py)
+- **ALTERNATE_MIP_README.md**: Alternate MIP formulation for Night Out
+- **CONTRIBUTING.md**: Contribution guidelines
+- **documentation/DOCUMENTATION.md**: Full reference with:
   - Overview and architecture
   - Module descriptions
   - API reference
   - Configuration guide
-  - Usage examples
+  - Usage examples (including Night Out and alternate MIP)
   - Road network distance engine
   - Vehicle scheduling problem details
   - Data formats
@@ -120,8 +124,10 @@ All documentation follows consistent patterns:
 
 ## Navigation Guide
 
-1. **New Users**: Start with `README.md` for quick start
-2. **Detailed Reference**: See `documentation/DOCUMENTATION.md`
-3. **API Reference**: See `documentation/docs/_build/html/index.html` (Sphinx) or `documentation/PIPELINES_PYDOC_COMBINED_DOCUMENTATION.html` (Pydoc)
-4. **High-Level Overview**: See `documentation/docs_high_level/_build/html/index.html`
+1. **New users**: Start with root `README.md` for quick start and script overview.
+2. **Depot VSP**: See root `VSP.md` for `vsp-depot.py` usage.
+3. **Night Out VSP**: See root `NIGHT_OUT_VSP.md` and `ALTERNATE_MIP_README.md`.
+4. **Full reference**: See `documentation/DOCUMENTATION.md`.
+5. **API**: See `documentation/docs/_build/html/index.html` (Sphinx) or `documentation/PIPELINES_PYDOC_COMBINED_DOCUMENTATION.html` (Pydoc).
+6. **Route scheduling app**: See `route_scheduling_tool/README.md`.
 
